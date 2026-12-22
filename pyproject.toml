@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "callgraph"
+version = "0.1.0"
+description = "Static analysis of Python source files: find definitions and call trees"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+dependencies = [
+    "jinja2>=3.0",
+    "rich>=13.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "lxml>=4.9",
+    "cssselect>=1.1",
+]
+
+[project.scripts]
+callgraph = "callgraph.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+packages = ["callgraph"]
+
+[tool.setuptools.package-data]
+callgraph = ["templates/*.html"]

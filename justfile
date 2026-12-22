@@ -4,4 +4,11 @@ test:
     {{python}} -m unittest discover
 
 setup:
-    python -m venv env && env/bin/pip install -r requirements.txt
+    python -m venv env
+    {{python}} -m pip install -e ".[test]"
+
+install:
+    {{python}} -m pip install -e ".[test]"
+
+analyze:
+    {{python}} -m callgraph
