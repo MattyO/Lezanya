@@ -28,6 +28,15 @@ def is_called(name, definitions):
 
     return False
 
+def restore_info(info):
+    if not info:
+        return {}
+    info = dict(info)
+    if isinstance(info.get('location'), list):
+        info['location'] = tuple(info['location'])
+    return info
+
+
 def find_roots(defintions):
     roots = []
 
@@ -47,15 +56,17 @@ def flatten(S):
     return S[:1] + flatten(S[1:])
 
 class funct():
-    def __init__(self, name, calls=[], from_file=None, info={}):
+    def __init__(self, name, calls=None, from_file=None, info=None):
+        if calls is None:
+            calls = []
         if name in calls:
             calls.remove(name)
         self.name = name
         self.calls = calls
         self.parent = None
         self.cycle = False
-        self.from_file= from_file
-        self.info = info
+        self.from_file = from_file
+        self.info = info if info is not None else {}
 
         for c in self.calls:
             if isinstance(c, cls) or isinstance(c, funct):
@@ -66,7 +77,7 @@ class funct():
 
     @classmethod
     def from_dict(klass, d):
-        return klass(d['name'], calls=d['calls'], from_file=d['from_file'])
+        return klass(d['name'], calls=d['calls'], from_file=d['from_file'], info=restore_info(d.get('info')))
 
 
     def __repr__(self):
@@ -132,14 +143,16 @@ def find_class(function_name, defintions, parent=None):
     return found_return
 
 class cls():
-    def __init__(self, name, *functs, calls=[], from_file=None, info={}):
+    def __init__(self, name, *functs, calls=None, from_file=None, info=None):
+        if calls is None:
+            calls = []
         self.name = name
         self.functs = functs
         self.calls = calls
         self.parent = None
         self.cycle = False
-        self.from_file= from_file
-        self.info = info
+        self.from_file = from_file
+        self.info = info if info is not None else {}
 
         for c in self.calls:
             if isinstance(c, cls) or isinstance(c, funct):
@@ -159,7 +172,12 @@ class cls():
 
     @classmethod
     def from_dict(klass, d):
-        return klass(d['name'], *[funct.from_dict(d) for d in d['functions']], from_file=d['from_file'])
+        return klass(
+            d['name'],
+            *[funct.from_dict(f) for f in d['functions']],
+            from_file=d['from_file'],
+            info=restore_info(d.get('info'))
+        )
 
     def is_function(self):
         return False
@@ -303,10 +321,16 @@ def get_names(node):
             if len(sub_names) > 0:
                 names += flatten(sub_names)
 
-    return list(set(names))
+    return list(dict.fromkeys(names))
 
+
+def ensure_parent_dir(path):
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
 
 def save_definitions_json(defintions, path):
+    ensure_parent_dir(path)
     with open(path, 'w') as f:
         f.write(json.dumps([d.to_dict() for d in defintions]))
 
@@ -331,6 +355,7 @@ def save_definitions(defintions, path):
         autoescape=select_autoescape(['html'])
     )
     template = env.get_template('class_defs.html')
+    ensure_parent_dir(path)
     with open(path, 'w') as f:
         f.write(template.render(defintions=defintions))
 
@@ -341,6 +366,7 @@ def save_tree(tree, path):
         autoescape=select_autoescape(['html'])
     )
     template = env.get_template('call_tree.html')
+    ensure_parent_dir(path)
     with open(path, 'w') as f:
         f.write(template.render(tree=tree))
 

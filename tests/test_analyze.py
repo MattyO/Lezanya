@@ -33,11 +33,10 @@ class AnalyseTest(unittest.TestCase):
     def test_function_in(self):
         self.assertIn(funct('test'), [funct('test')])
 
-    @unittest.skip("broken")
     def test_find_definitions_in_directory(self):
         definitions = analyze.find_definitions_in_directory('tests/files')
         self.assertIn(funct('start'), definitions)
-        self.assertIn(cls('Example', funct('something'), funct('somethingelse')), definitions)
+        self.assertIn(cls('Example', funct('something'), funct('somethingelse'), funct('takes_params')), definitions)
         self.assertIn(cls('ThingThree', funct('baz'), funct('call_cycle')), definitions)
 
 
@@ -48,15 +47,14 @@ class AnalyseTest(unittest.TestCase):
         self.assertIn(cls('ThingTwo', funct('two')), definitions)
         self.assertIn(cls('Example', funct('something'), funct('somethingelse'), funct('takes_params')), definitions)
 
-    @unittest.skip("broken")
     def test_find_definitions_calls(self):
         definitions = analyze.find_definitions('tests/files/example.py')
-        e_def = definitions[1]
+        e_def = next(d for d in definitions if isinstance(d, cls) and d.name == 'Example')
 
-        self.assertEqual(e_def.functs[1].name, 'somethingelse')
-        self.assertIn('two', e_def.functs[1].calls)
-        self.assertIn('three', e_def.functs[1].calls)
-        self.assertIn('bar', e_def.functs[1].calls)
+        somethingelse_funct = next(f for f in e_def.functs if f.name == 'somethingelse')
+        self.assertIn('two', somethingelse_funct.calls)
+        self.assertIn('something', somethingelse_funct.calls)
+        self.assertIn('takes_params', somethingelse_funct.calls)
 
     def test_get_names(self):
         example_file = open("tests/files/example.py", 'r')
@@ -106,13 +104,13 @@ class AnalyseTest(unittest.TestCase):
         self.assertEqual(len(found_funct.calls), 1)
         self.assertEqual(found_funct.calls[0], cls('Example', funct('somethingelse')))
 
-    @unittest.skip("broken")
     def test_find_class_is_recursive(self):
         definitions = analyze.find_definitions('tests/files/example.py')
         found_class = analyze.find_class('somethingelse', definitions)
-        print(found_class.calls)
-        self.assertEqual(len(found_class.calls), 1)
-        self.assertEqual(cls('ThingTwo', funct('two')), found_class.calls[0])
+        self.assertEqual(len(found_class.calls), 3)
+        self.assertIn(cls('ThingTwo', funct('two')), found_class.calls)
+        self.assertIn(cls('Example', funct('something')), found_class.calls)
+        self.assertIn(cls('Example', funct('takes_params')), found_class.calls)
 
 
     def test_calls_link_to_their_parent(self):
@@ -120,15 +118,21 @@ class AnalyseTest(unittest.TestCase):
         found_class = analyze.find_class('somethingelse', definitions)
         self.assertEqual(cls('Example', funct('somethingelse')), found_class.calls[0].parent)
 
-    @unittest.skip("broken")
     def test_ancestors(self):
         definitions = analyze.find_definitions('tests/files/example.py')
         found_class = analyze.find_class('start', definitions)
-        ancestors = found_class.calls[0].calls[0].ancestors()
+        somethingelse = next(
+            c for c in found_class.calls
+            if isinstance(c, cls) and c.name == 'Example'
+        )
+        two_node = next(
+            c for c in somethingelse.calls
+            if isinstance(c, cls) and c.name == 'ThingTwo'
+        )
+        ancestors = two_node.ancestors()
         self.assertEqual(ancestors[0], funct('start'))
         self.assertEqual(ancestors[1], cls('Example', funct('somethingelse')))
         self.assertEqual(ancestors[2], cls("ThingTwo", funct("two")))
-        #, cls('Example', funct('somethingelse')), cls("ThingTwo", funct("two")) ])
 
 
     def test_cycles_short_circit(self):
@@ -139,50 +143,54 @@ class AnalyseTest(unittest.TestCase):
         self.assertTrue(found_class.calls[0].calls[0].cycle)
         self.assertEqual(cls("ContainsCycle", funct('zed')), found_class.calls[0].calls[0])
 
-    @unittest.skip("broken")
     def test_create_definitions_files(self):
         import lxml.etree
         import cssselect
         test_files_name ='tests/files/tmp/def_file.html'
+        try:
+            definitions = analyze.find_definitions_in_directory('tests/files')
+            analyze.save_definitions(definitions, test_files_name)
 
-        definitions = analyze.find_definitions_in_directory('tests/files')
-        analyze.save_definitions(definitions, test_files_name)
+            doc = lxml.etree.fromstring(pathlib.Path(test_files_name).read_text())
+            results = doc.cssselect('div.class_def h2')
+            example_element_h2 = next(filter(lambda r: r.text == "Example", results), None)
 
-        doc = lxml.etree.fromstring(pathlib.Path(test_files_name).read_text())
-        results = doc.cssselect('div.class_def h2')
-        example_element_h2 = next(filter(lambda r: r.text == "Example", results), None)
+            self.assertEqual(example_element_h2.text, "Example")
 
-        self.assertEqual(example_element_h2.text, "Example")
+            method_list_elements = example_element_h2.getparent().cssselect("ul li")
+            method_list_elements_text = [ m.text for m in method_list_elements ]
 
-        method_list_elements = example_element_h2.getparent().cssselect("ul li")
-        method_list_elements_text = [ m.text for m in method_list_elements ]
-
-        self.assertIn('something', method_list_elements_text)
-        self.assertIn('somethingelse', method_list_elements_text)
-
-
-        os.remove(test_files_name)
+            self.assertIn('something', method_list_elements_text)
+            self.assertIn('somethingelse', method_list_elements_text)
+        finally:
+            if os.path.exists(test_files_name):
+                os.remove(test_files_name)
+            if os.path.isdir('tests/files/tmp'):
+                os.rmdir('tests/files/tmp')
         self.assertFalse(os.path.exists(test_files_name))
 
-    @unittest.skip("broken")
     def test_create_graph_file(self):
         import lxml.etree
         import cssselect
         test_files_name ='tests/files/tmp/tree_file.html'
+        try:
+            definitions = analyze.find_definitions_in_directory('tests/files')
+            tree = analyze.find_class('start', definitions)
+            analyze.save_tree(tree, test_files_name)
 
-        definitions = analyze.find_definitions_in_directory('tests/files')
-        tree = analyze.find_class('start', definitions)
-        analyze.save_tree(tree, test_files_name)
-
-        doc = lxml.etree.fromstring(pathlib.Path(test_files_name).read_text())
-        first_call_h2_element = doc.cssselect('div.class_def h2')
-        self.assertEqual(first_call_h2_element[0].text.strip(), "start")
-        second_call_h3_element = first_call_h2_element[0].getparent().cssselect("div.calls h3")
-        self.assertEqual(second_call_h3_element[0].text.strip(), 'Example.somethingelse')
-        third_call_h3_element = second_call_h3_element[0].getparent().cssselect("div.calls h3")
-        self.assertEqual(third_call_h3_element [0].text.strip(), 'ThingTwo.two')
-
-        os.remove(test_files_name)
+            doc = lxml.etree.fromstring(pathlib.Path(test_files_name).read_text())
+            first_call_h2_element = doc.cssselect('div.class_def h2')
+            self.assertEqual(first_call_h2_element[0].text.strip(), "start")
+            second_call_h3_element = first_call_h2_element[0].getparent().cssselect("div.calls h3")
+            self.assertEqual(second_call_h3_element[0].text.strip(), 'Example.somethingelse')
+            third_call_h3_elements = second_call_h3_element[0].getparent().cssselect("div.calls h3")
+            third_call_h3_texts = [h3.text.strip() for h3 in third_call_h3_elements]
+            self.assertIn('ThingTwo.two', third_call_h3_texts)
+        finally:
+            if os.path.exists(test_files_name):
+                os.remove(test_files_name)
+            if os.path.isdir('tests/files/tmp'):
+                os.rmdir('tests/files/tmp')
         self.assertFalse(os.path.exists(test_files_name))
 
     def test_class_to_dict(self):
@@ -205,32 +213,38 @@ class AnalyseTest(unittest.TestCase):
             {'name':'testfunct', 'type':'function', 'calls': ['one', 'foo', 'bar'], 'from_file':'testfile.py', 'info': {}}
         )
 
-    @unittest.skip("broken")
     def test_write_definitions_to_file(self):
         test_files_name ='tests/files/tmp/definitions.def'
-        definitions = analyze.find_definitions_in_directory('tests/files')
-        analyze.save_definitions_json(definitions, test_files_name )
+        try:
+            definitions = analyze.find_definitions_in_directory('tests/files')
+            analyze.save_definitions_json(definitions, test_files_name )
 
-        def_json = json.loads(pathlib.Path(test_files_name).read_text())
+            def_json = json.loads(pathlib.Path(test_files_name).read_text())
 
-        self.assertEqual(
-            [i['name'] for i in def_json],
-            ['ThingTwo', 'Example', 'start', 'ThingThree', 'ContainsCycle']
-        )
-
-        os.remove(test_files_name)
+            self.assertEqual(
+                sorted(i['name'] for i in def_json),
+                sorted(['ThingTwo', 'Example', 'start', 'ThingThree', 'ContainsCycle'])
+            )
+        finally:
+            if os.path.exists(test_files_name):
+                os.remove(test_files_name)
+            if os.path.isdir('tests/files/tmp'):
+                os.rmdir('tests/files/tmp')
         self.assertFalse(os.path.exists(test_files_name))
 
-    @unittest.skip("broken")
     def test_read_defs_from_files(self):
         test_files_name ='tests/files/tmp/definitions.def'
-        definitions = analyze.find_definitions_in_directory('tests/files')
-        analyze.save_definitions_json(definitions, test_files_name )
-        hydrated_defs = analyze.read_definitions_directory('tests/files/tmp/')
+        try:
+            definitions = analyze.find_definitions_in_directory('tests/files')
+            analyze.save_definitions_json(definitions, test_files_name )
+            hydrated_defs = analyze.read_definitions_directory('tests/files/tmp/')
 
-        self.assertEqual(hydrated_defs, definitions)
-
-        os.remove(test_files_name)
+            self.assertEqual(hydrated_defs, definitions)
+        finally:
+            if os.path.exists(test_files_name):
+                os.remove(test_files_name)
+            if os.path.isdir('tests/files/tmp'):
+                os.rmdir('tests/files/tmp')
         self.assertFalse(os.path.exists(test_files_name))
 
     def test_find_roots(self):
@@ -242,11 +256,12 @@ class AnalyseTest(unittest.TestCase):
     #    self.assertEqual(analyze.find_orphans(definitions), ['Exampe.something'])
 
 
-    @unittest.skip("broken")
     def test_call_names(self):
         definitions = analyze.find_definitions_in_directory('tests/files')
-        self.assertEqual(analyze.call_names(definitions[0]), ['two'])
-        self.assertEqual(analyze.call_names(definitions[2]), ['start'])
+        thing_two = next(d for d in definitions if isinstance(d, cls) and d.name == 'ThingTwo')
+        start_funct = next(d for d in definitions if isinstance(d, funct) and d.name == 'start')
+        self.assertEqual(analyze.call_names(thing_two), [('ThingTwo', 'two')])
+        self.assertEqual(analyze.call_names(start_funct), [(None, 'start')])
 
     def test_is_called(self):
         definitions = analyze.find_definitions_in_directory('tests/files')
