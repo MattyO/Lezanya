@@ -1,35 +1,39 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <title>Call trees</title>
   </head>
   <body>
     <style>
-      .calls { 
+      .calls {
         padding-left: 10px;
       }
     </style>
-    <div class="class_def"> 
-      <h2>{{tree.name}}</h2>
+    {% for tree in trees %}
+    <div class="class_def">
+      <h2>{% if tree.is_function() %}{{ tree.name }}{% else %}{{ tree.name }}.{{ tree.functs[0].name if tree.functs else '' }}{% endif %}</h2>
       <div class="calls">
       <p>calls</p>
       {% for branch in tree.calls recursive %}
         <div class="class_def">
           <h3>
             {% if branch.is_function() %}
-              {{branch.name}}
+              {{ branch.name }}
             {% else %}
-              {{branch.name}}.{% for f in branch.functs %}{{f.name}}{% endfor %}
+              {{ branch.name }}.{% for f in branch.functs %}{{ f.name }}{% endfor %}
             {% endif %}
+            {% if branch.cycle %}(cycle){% endif %}
           </h3>
           {% if branch.calls %}
             <div class="calls">
             <p>calls</p>
-              {{ loop(branch.calls)}}
+              {{ loop(branch.calls) }}
             </div>
           {% endif %}
         </div>
       {% endfor %}
       </div>
     </div>
+    {% endfor %}
   </body>
 </html>

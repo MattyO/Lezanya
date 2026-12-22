@@ -1,3 +1,1 @@
-lxml
-cssselect
-jinja2
+-e .

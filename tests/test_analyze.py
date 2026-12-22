@@ -4,8 +4,8 @@ import pathlib
 import os
 import json
 
-import analyze
-from analyze import funct, cls
+import callgraph as analyze
+from callgraph import funct, cls
 
 class AnalyseTest(unittest.TestCase):
     def test_function_equality(self):
@@ -144,10 +144,12 @@ class AnalyseTest(unittest.TestCase):
         self.assertEqual(cls("ContainsCycle", funct('zed')), found_class.calls[0].calls[0])
 
     def test_create_definitions_files(self):
+        import tempfile
         import lxml.etree
         import cssselect
-        test_files_name ='tests/files/tmp/def_file.html'
-        try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_files_name = os.path.join(tmpdir, 'def_file.html')
+
             definitions = analyze.find_definitions_in_directory('tests/files')
             analyze.save_definitions(definitions, test_files_name)
 
@@ -158,22 +160,20 @@ class AnalyseTest(unittest.TestCase):
             self.assertEqual(example_element_h2.text, "Example")
 
             method_list_elements = example_element_h2.getparent().cssselect("ul li")
-            method_list_elements_text = [ m.text for m in method_list_elements ]
+            method_list_elements_text = [m.text for m in method_list_elements]
 
             self.assertIn('something', method_list_elements_text)
             self.assertIn('somethingelse', method_list_elements_text)
-        finally:
-            if os.path.exists(test_files_name):
-                os.remove(test_files_name)
-            if os.path.isdir('tests/files/tmp'):
-                os.rmdir('tests/files/tmp')
-        self.assertFalse(os.path.exists(test_files_name))
+
+            self.assertTrue(os.path.exists(test_files_name))
 
     def test_create_graph_file(self):
+        import tempfile
         import lxml.etree
         import cssselect
-        test_files_name ='tests/files/tmp/tree_file.html'
-        try:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_files_name = os.path.join(tmpdir, 'tree_file.html')
+
             definitions = analyze.find_definitions_in_directory('tests/files')
             tree = analyze.find_class('start', definitions)
             analyze.save_tree(tree, test_files_name)
@@ -186,12 +186,8 @@ class AnalyseTest(unittest.TestCase):
             third_call_h3_elements = second_call_h3_element[0].getparent().cssselect("div.calls h3")
             third_call_h3_texts = [h3.text.strip() for h3 in third_call_h3_elements]
             self.assertIn('ThingTwo.two', third_call_h3_texts)
-        finally:
-            if os.path.exists(test_files_name):
-                os.remove(test_files_name)
-            if os.path.isdir('tests/files/tmp'):
-                os.rmdir('tests/files/tmp')
-        self.assertFalse(os.path.exists(test_files_name))
+
+            self.assertTrue(os.path.exists(test_files_name))
 
     def test_class_to_dict(self):
         self.assertEqual(
@@ -214,10 +210,12 @@ class AnalyseTest(unittest.TestCase):
         )
 
     def test_write_definitions_to_file(self):
-        test_files_name ='tests/files/tmp/definitions.def'
-        try:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_files_name = os.path.join(tmpdir, 'definitions.def')
             definitions = analyze.find_definitions_in_directory('tests/files')
-            analyze.save_definitions_json(definitions, test_files_name )
+            analyze.save_definitions_json(definitions, test_files_name)
 
             def_json = json.loads(pathlib.Path(test_files_name).read_text())
 
@@ -225,27 +223,17 @@ class AnalyseTest(unittest.TestCase):
                 sorted(i['name'] for i in def_json),
                 sorted(['ThingTwo', 'Example', 'start', 'ThingThree', 'ContainsCycle'])
             )
-        finally:
-            if os.path.exists(test_files_name):
-                os.remove(test_files_name)
-            if os.path.isdir('tests/files/tmp'):
-                os.rmdir('tests/files/tmp')
-        self.assertFalse(os.path.exists(test_files_name))
 
     def test_read_defs_from_files(self):
-        test_files_name ='tests/files/tmp/definitions.def'
-        try:
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            test_files_name = os.path.join(tmpdir, 'definitions.def')
             definitions = analyze.find_definitions_in_directory('tests/files')
-            analyze.save_definitions_json(definitions, test_files_name )
-            hydrated_defs = analyze.read_definitions_directory('tests/files/tmp/')
+            analyze.save_definitions_json(definitions, test_files_name)
+            hydrated_defs = analyze.read_definitions_directory(tmpdir)
 
             self.assertEqual(hydrated_defs, definitions)
-        finally:
-            if os.path.exists(test_files_name):
-                os.remove(test_files_name)
-            if os.path.isdir('tests/files/tmp'):
-                os.rmdir('tests/files/tmp')
-        self.assertFalse(os.path.exists(test_files_name))
 
     def test_find_roots(self):
         definitions = analyze.find_definitions_in_directory('tests/files')
