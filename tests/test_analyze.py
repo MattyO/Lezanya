@@ -189,6 +189,37 @@ class AnalyseTest(unittest.TestCase):
 
             self.assertTrue(os.path.exists(test_files_name))
 
+    def test_create_large_tree_example(self):
+        import lxml.etree
+        import cssselect
+
+        assets_path = os.path.join('tests', 'assets', 'tree_example.html')
+
+        definitions = analyze.find_definitions_in_directory('tests/large_files')
+        self.assertEqual(analyze.find_roots(definitions), ['main'])
+
+        tree = analyze.find_class('main', definitions)
+
+        def count_nodes(node):
+            return 1 + sum(count_nodes(child) for child in node.calls)
+
+        small_definitions = analyze.find_definitions_in_directory('tests/files')
+        small_tree = analyze.find_class('start', small_definitions)
+        self.assertGreater(count_nodes(tree), count_nodes(small_tree))
+
+        analyze.save_tree(tree, assets_path)
+        self.assertTrue(os.path.exists(assets_path))
+
+        doc = lxml.etree.fromstring(pathlib.Path(assets_path).read_text())
+        root_element = doc.cssselect('div.class_def h2')
+        self.assertEqual(root_element[0].text.strip(), 'main')
+
+        branch_texts = [h3.text.strip() for h3 in doc.cssselect('div.class_def h3')]
+        self.assertEqual(len(branch_texts), count_nodes(tree) - 1)
+        for expected in ['Pipeline.run', 'Formatter.compose',
+                         'Validator.validate_all', 'Storage.open_connection']:
+            self.assertIn(expected, branch_texts)
+
     def test_class_to_dict(self):
         self.assertEqual(
             cls('testclass', funct('foo', calls=['one']), funct('bar'), from_file='testfile.py').to_dict(),
