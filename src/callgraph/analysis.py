@@ -114,6 +114,15 @@ def call_names(definition):
         raise ex
 
 
+def _calls_name(calls, name):
+    """Whether ``calls`` contains ``name``.
+
+    Matches both plain names and dotted ``ClassName.method`` names (as
+    written by an explicit-connections config) by their last segment.
+    """
+    return any(c == name or c.endswith('.' + name) for c in calls)
+
+
 def is_called(name, definitions, exclude_class=None):
     """Whether any function in ``definitions`` calls ``name``.
 
@@ -127,10 +136,10 @@ def is_called(name, definitions, exclude_class=None):
             if exclude_class is not None and d.name == exclude_class:
                 continue
             for f in d.functs:
-                if name in f.calls:
+                if _calls_name(f.calls, name):
                     return True
         elif isinstance(d, funct):
-            if name in d.calls:
+            if _calls_name(d.calls, name):
                 return True
 
     return False

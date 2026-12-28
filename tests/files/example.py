@@ -21,4 +21,7 @@ class Example():
 
 
 def start():
-    return Example().somethingelse()
+    Example().somethingelse()
+    # Metaprogramming: static analysis can't tell which method this calls,
+    # so the connection is declared in callgraph.json instead.
+    return getattr(Example(), 'something')()
