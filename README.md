@@ -27,17 +27,16 @@ includes them):
 
 ```console
 $ callgraph -d tests/files
-📁 tests/files · 5 definitions · 5 roots
-
-▶ Example.something
+📁 tests/files · 5 definitions · 4 roots · 1 explicit connection
 
 ▶ Example.takes_params
 
 ▶ start
-└── ◆ Example.somethingelse
-    ├── ◆ Example.something
-    ├── ◆ Example.takes_params
-    └── ◆ ThingTwo.two
+├── ◆ Example.somethingelse
+│   ├── ◆ Example.something
+│   ├── ◆ Example.takes_params
+│   └── ◆ ThingTwo.two
+└── ◆ Example.something
 
 ▶ ThingThree.baz
 └── ◆ ThingTwo.two
@@ -65,12 +64,53 @@ Options:
 |-------------------|--------------------------------------------------------------|
 | `-d, --directory` | directory to analyze (default: current directory)            |
 | `-r, --root NAME` | only show trees for this root (repeatable; accepts a plain name like `start` or a dotted `ClassName.method` like `ThingThree.baz`) |
+| `-c, --config PATH` | path to an explicit-connections config file (default: `callgraph.json` in the analyzed directory, if present) |
 | `-H, --html PATH` | also write an HTML page with the call trees                  |
 | `--all`           | include hidden and virtualenv directories                    |
 | `--no-color`      | disable colored output                                       |
 | `--dark`          | render the HTML output with a dark theme (light by default)  |
 
 `python -m callgraph` is equivalent to `callgraph`.
+
+## Explicit connections
+
+Some calls are impossible to detect through static analysis: metaprogramming
+(`getattr` dispatch, dynamic imports, plugin registries) hides call chains
+from the AST. A JSON config file lets you declare those connections
+explicitly, so they count for root detection and show up in the trees.
+
+A `callgraph.json` in the analyzed directory is picked up automatically;
+`--config PATH` points at a file elsewhere. The format maps caller names to
+lists of callee names — plain names for module-level functions, dotted
+`ClassName.method` names for methods:
+
+```json
+{
+  "connections": {
+    "start": ["Example.something"]
+  }
+}
+```
+
+The example above is what `tests/files/callgraph.json` contains: `start`
+reaches `Example.something` through `getattr(Example(), 'something')()`,
+which static analysis can't see, so the connection is declared here instead.
+Without it, `Example.something` would wrongly show up as an entry point.
+
+Connections with unknown callers or callees are reported as warnings and
+skipped; a malformed config file is an error.
+
+Library use:
+
+```python
+import callgraph
+
+definitions = callgraph.find_definitions_in_directory('tests/files')
+connections = callgraph.load_config('tests/files/callgraph.json')
+callgraph.apply_connections(definitions, connections)
+print(callgraph.find_roots(definitions))
+# => ['Example.takes_params', 'start', 'ThingThree.baz', 'ThingThree.start_cycle']
+```
 
 ## Library
 

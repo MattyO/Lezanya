@@ -14,6 +14,13 @@ from .analysis import (
     get_names,
     is_called,
 )
+from .config import (
+    CONFIG_FILENAME,
+    ConfigError,
+    apply_connections,
+    find_config,
+    load_config,
+)
 from .tree import (
     find_class,
     read_definitions_directory,
@@ -46,4 +53,9 @@ __all__ = [
     'save_tree',
     'save_trees',
     'tree_label',
+    'CONFIG_FILENAME',
+    'ConfigError',
+    'apply_connections',
+    'find_config',
+    'load_config',
 ]

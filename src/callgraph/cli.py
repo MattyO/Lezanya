@@ -4,6 +4,7 @@ import os
 import sys
 
 from .analysis import find_definitions_in_directory, find_roots
+from .config import ConfigError, apply_connections, find_config, load_config
 from .tree import find_class, save_trees, tree_label
 
 
@@ -28,6 +29,11 @@ def build_parser():
         '-r', '--root', action='append', metavar='NAME',
         help="only show trees for this root function (repeatable; accepts a plain "
              "name like 'start' or a dotted 'ClassName.method' name)",
+    )
+    parser.add_argument(
+        '-c', '--config', metavar='PATH',
+        help="path to a JSON config file declaring explicit connections "
+             "(default: callgraph.json in the analyzed directory, if present)",
     )
     parser.add_argument(
         '-H', '--html', metavar='PATH',
@@ -115,6 +121,25 @@ def _print_legend(console):
     )
 
 
+def _apply_config(definitions, directory, config_path):
+    """Load the config and add its explicit connections to the definitions.
+
+    ``config_path`` of ``None`` means auto-detect ``callgraph.json`` in
+    ``directory``. Returns ``(count, problems)`` — ``count`` is the number of
+    connections applied and ``problems`` a list of warning messages for
+    connections naming unknown callers or callees.
+    """
+    if config_path is None:
+        config_path = find_config(directory)
+    if config_path is None:
+        return 0, []
+
+    connections = load_config(config_path)
+    problems = []
+    applied = apply_connections(definitions, connections, warn=problems.append)
+    return applied, problems
+
+
 def main(argv=None):
     args = build_parser().parse_args(argv)
 
@@ -127,13 +152,25 @@ def main(argv=None):
     console = Console(no_color=args.no_color, highlight=False)
 
     definitions = _find_all(args.directory, include_all=args.all)
+
+    try:
+        explicit, config_problems = _apply_config(definitions, args.directory, args.config)
+    except ConfigError as ex:
+        print(f"error: {ex}", file=sys.stderr)
+        return 2
+    for problem in config_problems:
+        print(f"warning: {problem}", file=sys.stderr)
+
     roots = find_roots(definitions)
 
     if args.root:
         roots = _match_roots(roots, args.root)
 
-    console.print(f"[cyan]📁 {args.directory}[/cyan] [dim]·[/dim] {len(definitions)} definitions "
-                  f"[dim]·[/dim] {len(roots)} root{'s' if len(roots) != 1 else ''}")
+    header = (f"[cyan]📁 {args.directory}[/cyan] [dim]·[/dim] {len(definitions)} definitions "
+              f"[dim]·[/dim] {len(roots)} root{'s' if len(roots) != 1 else ''}")
+    if explicit:
+        header += f" [dim]·[/dim] {explicit} explicit connection{'s' if explicit != 1 else ''}"
+    console.print(header)
 
     if args.root and not roots:
         print("error: no roots matched the given --root name(s)", file=sys.stderr)
