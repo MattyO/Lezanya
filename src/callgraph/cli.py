@@ -64,7 +64,11 @@ def _render(console, node):
         for branch in current.calls:
             label = tree_label(branch)
             if getattr(branch, 'cycle', False):
-                label += "  (cycle)"
+                target = getattr(branch, 'cycle_target', None)
+                if target:
+                    label += f"  (cycle → back to {target})"
+                else:
+                    label += "  (cycle)"
             node = parent.add(label)
             add_branches(node, branch)
 

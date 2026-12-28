@@ -3,7 +3,8 @@
 A ``funct`` represents a single module-level function, or a method. A
 ``cls`` represents a class with a tuple of methods. Both carry an optional
 ``parent`` reference, a ``cycle`` flag (set when a call tree would recurse
-back into itself), the file they were parsed from and free-form ``info``.
+back into itself), a ``cycle_target`` label naming the node a cycle loops
+back to, the file they were parsed from and free-form ``info``.
 """
 
 
@@ -33,6 +34,7 @@ class funct:
             self.calls.remove(self.name)
         self.parent = None
         self.cycle = False
+        self.cycle_target = None
         self.from_file = from_file
         self.info = info if info is not None else {}
 
@@ -99,6 +101,7 @@ class cls:
         self.calls = list(calls) if calls else []
         self.parent = None
         self.cycle = False
+        self.cycle_target = None
         self.from_file = from_file
         self.info = info if info is not None else {}
 

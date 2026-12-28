@@ -15,6 +15,10 @@ def find_class(name, defintions, parent=None):
     ``'ClassName.method'`` name (as produced by ``find_roots``). Returns a
     ``funct`` for module-level functions and a ``cls`` wrapping the method
     for methods. Returns ``None`` when nothing matches.
+
+    A call chain that loops back into one of its ancestors is cut short:
+    the repeated node gets ``cycle`` set and ``cycle_target`` naming the
+    node it loops back to, and its own calls are not expanded.
     """
     function_name = name
     found_class = None
@@ -52,6 +56,10 @@ def find_class(name, defintions, parent=None):
     else:
         if found_return in parent.ancestors():
             found_return.cycle = True
+            loop_back = next(
+                a for a in parent.ancestors() if a == found_return
+            )
+            found_return.cycle_target = tree_label(loop_back)
         else:
             found_return.parent = parent
             calls = [

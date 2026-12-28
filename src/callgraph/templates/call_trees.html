@@ -22,7 +22,7 @@
             {% else %}
               {{ branch.name }}.{% for f in branch.functs %}{{ f.name }}{% endfor %}
             {% endif %}
-            {% if branch.cycle %}(cycle){% endif %}
+            {% if branch.cycle %}(cycle{% if branch.cycle_target %} → back to {{ branch.cycle_target }}{% endif %}){% endif %}
           </h3>
           {% if branch.calls %}
             <div class="calls">

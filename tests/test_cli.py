@@ -22,6 +22,14 @@ class CliTest(unittest.TestCase):
         self.assertIn('start', out)
         self.assertIn('Example.somethingelse', out)
 
+    def test_cycle_is_shown_as_a_loop(self):
+        code, out = self._run(['--no-color', '--directory', 'tests/files'])
+        self.assertEqual(code, 0)
+        self.assertIn('ThingThree.start_cycle', out)
+        self.assertIn('ThingThree.call_cycle', out)
+        self.assertIn('ContainsCycle.zed', out)
+        self.assertIn('(cycle → back to ThingThree.call_cycle)', out)
+
     def test_root_filter_accepts_plain_and_dotted_names(self):
         code, out = self._run(['--no-color', '--directory', 'tests/files',
                                '--root', 'start'])
@@ -61,6 +69,7 @@ class CliTest(unittest.TestCase):
             self.assertIn('<title>Call trees</title>', html)
             self.assertIn('start', html)
             self.assertIn('Example.somethingelse', html)
+            self.assertIn('(cycle → back to ThingThree.call_cycle)', html)
 
     def test_virtualenv_directories_are_skipped(self):
         with tempfile.TemporaryDirectory() as tmpdir:

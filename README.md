@@ -20,8 +20,8 @@ run (default: `.`), ignoring hidden and virtualenv directories (`--all`
 includes them):
 
 ```console
-$ callgraph
-.: 5 definitions, 2 roots
+$ callgraph -d tests/files
+tests/files: 5 definitions, 3 roots
 start
 └── Example.somethingelse
     ├── Example.something
@@ -29,7 +29,16 @@ start
     └── ThingTwo.two
 ThingThree.baz
 └── ThingTwo.two
+ThingThree.start_cycle
+└── ThingThree.call_cycle
+    └── ContainsCycle.zed
+        └── ThingThree.call_cycle  (cycle → back to ThingThree.call_cycle)
 ```
+
+Recursive (mutual) call chains are detected and shown as a loop: the repeated
+node is marked `(cycle → back to …)` naming the node it loops back to, and
+the tree stops there instead of recursing forever. The same marker appears in
+the HTML export.
 
 Options:
 
