@@ -7,7 +7,7 @@
       {% include 'tree_styles.html' %}
     </style>
   </head>
-  <body>
+  <body{% if dark %} class="dark"{% endif %}>
     <main>
       <h1>Call trees</h1>
       {% for tree in trees %}

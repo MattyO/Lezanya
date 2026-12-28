@@ -41,6 +41,10 @@ def build_parser():
         '--no-color', action='store_true',
         help="disable colored output",
     )
+    parser.add_argument(
+        '--dark', action='store_true',
+        help="render the HTML output with a dark theme (light by default)",
+    )
     return parser
 
 
@@ -153,7 +157,7 @@ def main(argv=None):
         _print_legend(console)
 
     if args.html:
-        save_trees(trees, args.html)
+        save_trees(trees, args.html, dark=args.dark)
         console.print(f"HTML written to [cyan]{args.html}[/cyan]")
 
     if not trees:
