@@ -1,0 +1,73 @@
+/* Shared call-tree styling.
+
+   All headings share one font size so the tree reads as a single,
+   consistent layer of text; hierarchy is shown by icons, colors and
+   the guide lines drawn by the .calls containers. */
+:root {
+  --fg: #1f2933;
+  --muted: #7b8794;
+  --guide: #cbd2d9;
+  --root: #2563eb;
+  --method: #9333ea;
+  --fn: #047857;
+  --cycle: #b45309;
+}
+body {
+  margin: 0;
+  padding: 2rem;
+  background: #ffffff;
+  color: var(--fg);
+  font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
+               "Liberation Mono", monospace;
+  font-size: 14px;
+  line-height: 1.7;
+}
+main {
+  max-width: 64rem;
+}
+h1, h2, h3 {
+  font-size: 1rem;          /* one consistent text size */
+  margin: 0.15rem 0;
+  white-space: nowrap;
+}
+h1 {
+  color: var(--fg);
+  font-weight: 700;
+  border-bottom: 2px solid var(--guide);
+  padding-bottom: 0.4rem;
+  margin-bottom: 1.2rem;
+}
+h2 {
+  color: var(--root);
+  font-weight: 700;
+}
+h2::before {
+  content: "▶ ";
+}
+h3 {
+  font-weight: 400;
+}
+h3.fn::before {
+  content: "ƒ ";
+  color: var(--fn);
+}
+h3.method::before {
+  content: "◆ ";
+  color: var(--method);
+}
+/* Guide lines make the tree structure explicit. */
+.calls {
+  margin-left: 0.45rem;
+  padding-left: 1.2rem;
+  border-left: 2px solid var(--guide);
+}
+.tree {
+  margin-bottom: 2rem;
+}
+.cycle {
+  color: var(--cycle);
+}
+.legend {
+  color: var(--muted);
+  margin-top: 1.5rem;
+}

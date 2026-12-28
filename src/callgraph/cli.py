@@ -9,6 +9,11 @@ from .tree import find_class, save_trees, tree_label
 
 DEFAULT_EXCLUDED_DIRS = {'.git', '.env', 'env', 'venv', '.venv', 'node_modules', '__pycache__'}
 
+ROOT_ICON = '▶'
+METHOD_ICON = '◆'
+FUNCTION_ICON = 'ƒ'
+CYCLE_ICON = '↻'
+
 
 def build_parser():
     parser = argparse.ArgumentParser(
@@ -55,25 +60,55 @@ def _match_roots(roots, wanted):
     return matched
 
 
+def _name_markup(node):
+    """Rich markup for a node's name: class part tinted, method plain."""
+    label = tree_label(node)
+    if node.is_class():
+        class_name, _, method_name = label.partition('.')
+        return f"[magenta]{class_name}[/magenta][dim].[/dim]{method_name}"
+    return label
+
+
+def _root_markup(node):
+    """Label markup for the root of a tree."""
+    return f"[cyan]{ROOT_ICON}[/cyan] {_name_markup(node)}"
+
+
+def _branch_markup(node):
+    """Label markup for a branch node, including any cycle marker."""
+    if node.is_class():
+        icon = f"[magenta]{METHOD_ICON}[/magenta]"
+    else:
+        icon = f"[green]{FUNCTION_ICON}[/green]"
+    label = f"{icon} {_name_markup(node)}"
+    if getattr(node, 'cycle', False):
+        target = getattr(node, 'cycle_target', None)
+        if target:
+            label += f"  [yellow]{CYCLE_ICON} (cycle → back to {target})[/yellow]"
+        else:
+            label += f"  [yellow]{CYCLE_ICON} (cycle)[/yellow]"
+    return label
+
+
 def _render(console, node):
     from rich.tree import Tree
 
-    tree = Tree(tree_label(node), guide_style="dim")
+    tree = Tree(_root_markup(node), guide_style="dim")
 
     def add_branches(parent, current):
         for branch in current.calls:
-            label = tree_label(branch)
-            if getattr(branch, 'cycle', False):
-                target = getattr(branch, 'cycle_target', None)
-                if target:
-                    label += f"  (cycle → back to {target})"
-                else:
-                    label += "  (cycle)"
-            node = parent.add(label)
-            add_branches(node, branch)
+            child = parent.add(_branch_markup(branch))
+            add_branches(child, branch)
 
     add_branches(tree, node)
     console.print(tree)
+
+
+def _print_legend(console):
+    console.print(
+        f"[dim]{ROOT_ICON} root   {METHOD_ICON} method   {FUNCTION_ICON} function   "
+        f"{CYCLE_ICON} cycle[/dim]"
+    )
 
 
 def main(argv=None):
@@ -85,7 +120,7 @@ def main(argv=None):
 
     from rich.console import Console
 
-    console = Console(no_color=args.no_color)
+    console = Console(no_color=args.no_color, highlight=False)
 
     definitions = _find_all(args.directory, include_all=args.all)
     roots = find_roots(definitions)
@@ -93,8 +128,8 @@ def main(argv=None):
     if args.root:
         roots = _match_roots(roots, args.root)
 
-    console.print(f"[bold]{args.directory}[/bold]: {len(definitions)} definitions, "
-                  f"{len(roots)} root{'s' if len(roots) != 1 else ''}")
+    console.print(f"[cyan]📁 {args.directory}[/cyan] [dim]·[/dim] {len(definitions)} definitions "
+                  f"[dim]·[/dim] {len(roots)} root{'s' if len(roots) != 1 else ''}")
 
     if args.root and not roots:
         print("error: no roots matched the given --root name(s)", file=sys.stderr)
@@ -108,12 +143,18 @@ def main(argv=None):
             continue
         trees.append(tree)
 
-    for tree in trees:
+    for i, tree in enumerate(trees):
+        if i:
+            console.print()
         _render(console, tree)
+
+    if trees:
+        console.print()
+        _print_legend(console)
 
     if args.html:
         save_trees(trees, args.html)
-        console.print(f"HTML written to [bold]{args.html}[/bold]")
+        console.print(f"HTML written to [cyan]{args.html}[/cyan]")
 
     if not trees:
         console.print("[dim]No call trees found.[/dim]")
