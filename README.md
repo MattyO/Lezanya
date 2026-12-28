@@ -4,6 +4,12 @@ Static analysis of Python source files: parse a directory of `.py` files, find
 module-level functions and classes, and print the **call tree** of every root
 function — plus HTML and JSON export.
 
+Roots are the trunks of the trees: functions and methods that no *other* class
+calls, i.e. the top-level callers and entry points. A method called only from
+within its own class still counts as an entry point; module-level functions
+are roots only when nothing calls them. The trees are then built from the
+calls each function records.
+
 ## Install
 
 ```sh
@@ -21,7 +27,9 @@ includes them):
 
 ```console
 $ callgraph -d tests/files
-tests/files: 5 definitions, 3 roots
+tests/files: 5 definitions, 5 roots
+Example.something
+Example.takes_params
 start
 └── Example.somethingelse
     ├── Example.something
@@ -59,7 +67,8 @@ import callgraph
 
 definitions = callgraph.find_definitions_in_directory('tests/files')
 print(callgraph.find_roots(definitions))
-# => ['start', 'ThingThree.baz']
+# => ['Example.something', 'Example.takes_params', 'start',
+#     'ThingThree.baz', 'ThingThree.start_cycle']
 
 tree = callgraph.find_class('start', definitions)
 callgraph.save_tree(tree, 'tree_example.html')

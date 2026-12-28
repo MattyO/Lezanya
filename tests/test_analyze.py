@@ -228,7 +228,14 @@ class AnalyseTest(unittest.TestCase):
         assets_path = os.path.join('tests', 'assets', 'tree_example.html')
 
         definitions = analyze.find_definitions_in_directory('tests/large_files')
-        self.assertEqual(analyze.find_roots(definitions), ['main'])
+        roots = analyze.find_roots(definitions)
+        self.assertIn('main', roots)
+        # Methods called only from within their own class are entry points.
+        self.assertIn('Pipeline.prepare', roots)
+        self.assertIn('Storage.read', roots)
+        # Methods called from another class are not roots.
+        self.assertNotIn('Pipeline.run', roots)
+        self.assertNotIn('Formatter.compose', roots)
 
         tree = analyze.find_class('main', definitions)
 
@@ -301,6 +308,32 @@ class AnalyseTest(unittest.TestCase):
     def test_find_roots(self):
         definitions = analyze.find_definitions_in_directory('tests/files')
         self.assertTrue('start' in analyze.find_roots(definitions))
+
+    def test_find_roots_treat_same_class_calls_as_entry_points(self):
+        definitions = analyze.find_definitions_in_directory('tests/files')
+        roots = analyze.find_roots(definitions)
+        # 'something' and 'takes_params' are called only by Example.somethingelse —
+        # the same class — so they stay entry points.
+        self.assertIn('Example.something', roots)
+        self.assertIn('Example.takes_params', roots)
+        # 'somethingelse' is called by start, a module-level function: not a root.
+        self.assertNotIn('Example.somethingelse', roots)
+        # 'two' and 'zed' are called by other classes: not roots.
+        self.assertNotIn('ThingTwo.two', roots)
+        self.assertNotIn('ContainsCycle.zed', roots)
+        # 'call_cycle' is called within ThingThree but also by ContainsCycle.zed:
+        # another class calls it, so it is not a root.
+        self.assertNotIn('ThingThree.call_cycle', roots)
+        self.assertEqual(roots, ['Example.something', 'Example.takes_params', 'start',
+                                 'ThingThree.baz', 'ThingThree.start_cycle'])
+
+    def test_is_called_can_exclude_a_class(self):
+        definitions = analyze.find_definitions_in_directory('tests/files')
+        # 'something' is called only by Example.somethingelse — the same class.
+        self.assertTrue(analyze.is_called('something', definitions))
+        self.assertFalse(analyze.is_called('something', definitions, exclude_class='Example'))
+        # 'two' is also called by ThingThree.baz — a different class.
+        self.assertTrue(analyze.is_called('two', definitions, exclude_class='Example'))
 
     #def test_find_orphans(self):
     #    definitions = analyze.find_definitions_in_directory('tests/files')

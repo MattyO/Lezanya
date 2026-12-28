@@ -114,9 +114,18 @@ def call_names(definition):
         raise ex
 
 
-def is_called(name, definitions):
+def is_called(name, definitions, exclude_class=None):
+    """Whether any function in ``definitions`` calls ``name``.
+
+    When ``exclude_class`` is given, calls made by methods of the class with
+    that name don't count — used to decide whether a method is called by
+    *another* class (a method called only within its own class still counts
+    as an entry point).
+    """
     for d in definitions:
         if isinstance(d, cls):
+            if exclude_class is not None and d.name == exclude_class:
+                continue
             for f in d.functs:
                 if name in f.calls:
                     return True
@@ -128,12 +137,19 @@ def is_called(name, definitions):
 
 
 def find_roots(defintions):
-    """Return dotted names of functions that nothing else calls."""
+    """Return dotted names of functions that no other class calls.
+
+    Roots are the trunks of the call trees: the top-level callers and entry
+    points. A method counts as called only when a function *outside its own
+    class* calls it — calls from within its own class don't disqualify it.
+    Module-level functions have no class of their own, so any caller
+    disqualifies them.
+    """
     roots = []
 
     for definition in defintions:
         for object_name, cname in call_names(definition):
-            if not is_called(cname, defintions):
+            if not is_called(cname, defintions, exclude_class=object_name):
                 roots.append(".".join(filter(lambda x: x is not None, [object_name, cname])))
 
     return roots
