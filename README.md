@@ -27,21 +27,32 @@ includes them):
 
 ```console
 $ callgraph -d tests/files
-tests/files: 5 definitions, 5 roots
-Example.something
-Example.takes_params
-start
-└── Example.somethingelse
-    ├── Example.something
-    ├── Example.takes_params
-    └── ThingTwo.two
-ThingThree.baz
-└── ThingTwo.two
-ThingThree.start_cycle
-└── ThingThree.call_cycle
-    └── ContainsCycle.zed
-        └── ThingThree.call_cycle  (cycle → back to ThingThree.call_cycle)
+📁 tests/files · 5 definitions · 5 roots
+
+▶ Example.something
+
+▶ Example.takes_params
+
+▶ start
+└── ◆ Example.somethingelse
+    ├── ◆ Example.something
+    ├── ◆ Example.takes_params
+    └── ◆ ThingTwo.two
+
+▶ ThingThree.baz
+└── ◆ ThingTwo.two
+
+▶ ThingThree.start_cycle
+└── ◆ ThingThree.call_cycle
+    └── ◆ ContainsCycle.zed
+        └── ◆ ThingThree.call_cycle  ↻ (cycle → back to ThingThree.call_cycle)
+
+▶ root   ◆ method   ƒ function   ↻ cycle
 ```
+
+Nodes are marked with icons — `▶` roots, `◆` methods, `ƒ` functions — and
+colored (class names in magenta, roots in cyan, cycles in yellow) when the
+output is a terminal; `--no-color` drops the colors but keeps the icons.
 
 Recursive (mutual) call chains are detected and shown as a loop: the repeated
 node is marked `(cycle → back to …)` naming the node it loops back to, and

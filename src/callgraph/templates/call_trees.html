@@ -1,39 +1,33 @@
 <!DOCTYPE html>
 <html>
   <head>
+    <meta charset="utf-8"/>
     <title>Call trees</title>
+    <style>
+      {% include 'tree_styles.html' %}
+    </style>
   </head>
   <body>
-    <style>
-      .calls {
-        padding-left: 10px;
-      }
-    </style>
-    {% for tree in trees %}
-    <div class="class_def">
-      <h2>{% if tree.is_function() %}{{ tree.name }}{% else %}{{ tree.name }}.{{ tree.functs[0].name if tree.functs else '' }}{% endif %}</h2>
-      <div class="calls">
-      <p>calls</p>
-      {% for branch in tree.calls recursive %}
-        <div class="class_def">
-          <h3>
-            {% if branch.is_function() %}
-              {{ branch.name }}
-            {% else %}
-              {{ branch.name }}.{% for f in branch.functs %}{{ f.name }}{% endfor %}
-            {% endif %}
-            {% if branch.cycle %}(cycle{% if branch.cycle_target %} → back to {{ branch.cycle_target }}{% endif %}){% endif %}
-          </h3>
-          {% if branch.calls %}
+    <main>
+      <h1>Call trees</h1>
+      {% for tree in trees %}
+      <div class="class_def tree">
+        <h2>{% if tree.is_function() %}{{ tree.name }}{% else %}{{ tree.name }}.{{ tree.functs[0].name if tree.functs else '' }}{% endif %}</h2>
+        <div class="calls">
+          {% for branch in tree.calls recursive %}
+          <div class="class_def">
+            <h3 class="{% if branch.is_function() %}fn{% else %}method{% endif %}">{{ branch.name if branch.is_function() else branch.name ~ '.' ~ (branch.functs[0].name if branch.functs else '') }}{% if branch.cycle %}<span class="cycle">{% if branch.cycle_target %} ↻ (cycle → back to {{ branch.cycle_target }}){% else %} ↻ (cycle){% endif %}</span>{% endif %}</h3>
+            {% if branch.calls %}
             <div class="calls">
-            <p>calls</p>
               {{ loop(branch.calls) }}
             </div>
-          {% endif %}
+            {% endif %}
+          </div>
+          {% endfor %}
         </div>
-      {% endfor %}
       </div>
-    </div>
-    {% endfor %}
+      {% endfor %}
+      <p class="legend">▶ root&#8194;&#8194;◆ method&#8194;&#8194;ƒ function&#8194;&#8194;↻ cycle</p>
+    </main>
   </body>
 </html>
