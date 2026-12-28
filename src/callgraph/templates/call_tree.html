@@ -7,7 +7,7 @@
       {% include 'tree_styles.html' %}
     </style>
   </head>
-  <body>
+  <body{% if dark %} class="dark"{% endif %}>
     <main>
       <div class="class_def tree">
         <h2>{% if tree.is_function() %}{{ tree.name }}{% else %}{{ tree.name }}.{{ tree.functs[0].name if tree.functs else '' }}{% endif %}</h2>

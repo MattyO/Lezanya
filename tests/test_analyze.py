@@ -221,6 +221,38 @@ class AnalyseTest(unittest.TestCase):
 
             self.assertTrue(os.path.exists(test_files_name))
 
+    def test_save_tree_dark_option(self):
+        import tempfile
+        import lxml.etree
+        import cssselect
+        with tempfile.TemporaryDirectory() as tmpdir:
+            definitions = analyze.find_definitions_in_directory('tests/files')
+            tree = analyze.find_class('start', definitions)
+
+            dark_path = os.path.join(tmpdir, 'tree_dark.html')
+            analyze.save_tree(tree, dark_path, dark=True)
+            doc = lxml.etree.fromstring(pathlib.Path(dark_path).read_text())
+            self.assertEqual(doc.cssselect('body')[0].get('class'), 'dark')
+
+            light_path = os.path.join(tmpdir, 'tree_light.html')
+            analyze.save_tree(tree, light_path)
+            doc = lxml.etree.fromstring(pathlib.Path(light_path).read_text())
+            self.assertIsNone(doc.cssselect('body')[0].get('class'))
+
+    def test_save_trees_dark_option(self):
+        import tempfile
+        import lxml.etree
+        import cssselect
+        with tempfile.TemporaryDirectory() as tmpdir:
+            definitions = analyze.find_definitions_in_directory('tests/files')
+            trees = [analyze.find_class(root, definitions)
+                     for root in analyze.find_roots(definitions)]
+
+            dark_path = os.path.join(tmpdir, 'trees_dark.html')
+            analyze.save_trees(trees, dark_path, dark=True)
+            doc = lxml.etree.fromstring(pathlib.Path(dark_path).read_text())
+            self.assertEqual(doc.cssselect('body')[0].get('class'), 'dark')
+
     def test_create_large_tree_example(self):
         import lxml.etree
         import cssselect
