@@ -37,7 +37,7 @@ class AnalyseTest(unittest.TestCase):
         definitions = analyze.find_definitions_in_directory('tests/files')
         self.assertIn(funct('start'), definitions)
         self.assertIn(cls('Example', funct('something'), funct('somethingelse'), funct('takes_params')), definitions)
-        self.assertIn(cls('ThingThree', funct('baz'), funct('call_cycle')), definitions)
+        self.assertIn(cls('ThingThree', funct('baz'), funct('call_cycle'), funct('start_cycle')), definitions)
 
 
     def test_find_definitions(self):
@@ -142,6 +142,38 @@ class AnalyseTest(unittest.TestCase):
         self.assertEqual(cls('ThingThree', funct('call_cycle')), found_class.calls[0])
         self.assertTrue(found_class.calls[0].calls[0].cycle)
         self.assertEqual(cls("ContainsCycle", funct('zed')), found_class.calls[0].calls[0])
+        self.assertEqual([], found_class.calls[0].calls[0].calls)
+
+    def test_cycle_target_names_the_loop_back(self):
+        definitions = analyze.find_definitions('tests/files/more_examples.py')
+        # Rooted at zed, the loop comes back around to zed itself.
+        found_class = analyze.find_class('zed', definitions)
+        loop_node = found_class.calls[0].calls[0]
+        self.assertTrue(loop_node.cycle)
+        self.assertEqual('ContainsCycle.zed', loop_node.cycle_target)
+
+        # Rooted at start_cycle, the loop comes back to call_cycle.
+        found_class = analyze.find_class('start_cycle', definitions)
+        loop_node = found_class.calls[0].calls[0].calls[0]
+        self.assertTrue(loop_node.cycle)
+        self.assertEqual('ThingThree.call_cycle', loop_node.cycle_target)
+
+    def test_cycle_reachable_from_a_root(self):
+        definitions = analyze.find_definitions_in_directory('tests/files')
+        self.assertIn('ThingThree.start_cycle', analyze.find_roots(definitions))
+
+        found_class = analyze.find_class('start_cycle', definitions)
+        self.assertEqual('ThingThree.start_cycle', analyze.tree_label(found_class))
+
+        call_cycle = found_class.calls[0]
+        self.assertEqual('ThingThree.call_cycle', analyze.tree_label(call_cycle))
+        zed = call_cycle.calls[0]
+        self.assertEqual('ContainsCycle.zed', analyze.tree_label(zed))
+
+        loop_node = zed.calls[0]
+        self.assertTrue(loop_node.cycle)
+        self.assertEqual('ThingThree.call_cycle', loop_node.cycle_target)
+        self.assertEqual([], loop_node.calls)
 
     def test_create_definitions_files(self):
         import tempfile
