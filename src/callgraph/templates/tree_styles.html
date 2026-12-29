@@ -11,6 +11,7 @@
   --method: #c084fc;
   --fn: #34d399;
   --cycle: #fbbf24;
+  --changed: #fb7185;
 }
 /* Light theme: applied when the page is rendered with --light. It only
    swaps the palette — the dark-theme values above stay in effect by
@@ -24,6 +25,7 @@ body.light {
   --method: #9333ea;
   --fn: #047857;
   --cycle: #b45309;
+  --changed: #e11d48;
   background: #ffffff;
 }
 body {
@@ -81,6 +83,18 @@ h3.method::before {
 }
 .cycle {
   color: var(--cycle);
+}
+/* Changed nodes (callgraph diff): an outline ring plus bold text so the
+   highlight survives both themes without touching the tree's colors. */
+h2.changed, h3.changed {
+  outline: 2px solid var(--changed);
+  outline-offset: 2px;
+  border-radius: 3px;
+  font-weight: 700;
+}
+.changed-mark {
+  color: var(--changed);
+  font-weight: 700;
 }
 .legend {
   color: var(--muted);

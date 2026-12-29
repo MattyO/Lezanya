@@ -31,6 +31,13 @@ from .tree import (
     tree_label,
 )
 from .ast_dump import print_ast
+from .gitdiff import (
+    GitError,
+    changed_functions,
+    changed_lines,
+    label_changed,
+    repo_root,
+)
 
 __version__ = '0.1.0'
 
@@ -58,4 +65,9 @@ __all__ = [
     'apply_connections',
     'find_config',
     'load_config',
+    'GitError',
+    'changed_functions',
+    'changed_lines',
+    'label_changed',
+    'repo_root',
 ]
