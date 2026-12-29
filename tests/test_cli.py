@@ -71,7 +71,7 @@ class CliTest(unittest.TestCase):
             self.assertIn('Example.somethingelse', html)
             self.assertIn('(cycle → back to ThingThree.call_cycle)', html)
 
-    def test_html_output_is_light_by_default(self):
+    def test_html_output_is_dark_by_default(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, 'trees.html')
             code, _ = self._run(['--no-color', '--directory', 'tests/files',
@@ -79,17 +79,17 @@ class CliTest(unittest.TestCase):
             self.assertEqual(code, 0)
             html = open(path).read()
             self.assertIn('<body>', html)
-            self.assertNotIn('<body class="dark">', html)
+            self.assertNotIn('<body class="light">', html)
 
-    def test_html_output_dark_theme(self):
+    def test_html_output_light_theme(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             path = os.path.join(tmpdir, 'trees.html')
             code, _ = self._run(['--no-color', '--directory', 'tests/files',
-                                 '--html', path, '--dark'])
+                                 '--html', path, '--light'])
             self.assertEqual(code, 0)
             html = open(path).read()
-            self.assertIn('<body class="dark">', html)
-            self.assertIn('body.dark', html)
+            self.assertIn('<body class="light">', html)
+            self.assertIn('body.light', html)
             self.assertIn('start', html)
 
     def test_virtualenv_directories_are_skipped(self):

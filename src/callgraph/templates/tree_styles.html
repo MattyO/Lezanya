@@ -4,19 +4,6 @@
    consistent layer of text; hierarchy is shown by icons, colors and
    the guide lines drawn by the .calls containers. */
 :root {
-  --fg: #1f2933;
-  --muted: #7b8794;
-  --guide: #cbd2d9;
-  --root: #2563eb;
-  --method: #9333ea;
-  --fn: #047857;
-  --cycle: #b45309;
-}
-/* Dark theme: applied when the page is rendered with --dark. It only
-   swaps the palette — the light-theme values above stay in effect by
-   default. */
-body.dark {
-  color-scheme: dark;
   --fg: #e2e8f0;
   --muted: #94a3b8;
   --guide: #334155;
@@ -24,12 +11,26 @@ body.dark {
   --method: #c084fc;
   --fn: #34d399;
   --cycle: #fbbf24;
-  background: #0f172a;
+}
+/* Light theme: applied when the page is rendered with --light. It only
+   swaps the palette — the dark-theme values above stay in effect by
+   default. */
+body.light {
+  color-scheme: light;
+  --fg: #1f2933;
+  --muted: #7b8794;
+  --guide: #cbd2d9;
+  --root: #2563eb;
+  --method: #9333ea;
+  --fn: #047857;
+  --cycle: #b45309;
+  background: #ffffff;
 }
 body {
   margin: 0;
   padding: 2rem;
-  background: #ffffff;
+  color-scheme: dark;
+  background: #0f172a;
   color: var(--fg);
   font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas,
                "Liberation Mono", monospace;
