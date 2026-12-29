@@ -114,12 +114,12 @@ def save_definitions(defintions, path):
         f.write(template.render(defintions=defintions))
 
 
-def save_tree(tree, path, dark=False):
-    """Write ``tree`` as an HTML page; ``dark`` renders the dark theme."""
+def save_tree(tree, path, light=False):
+    """Write ``tree`` as an HTML page; ``light`` renders the light theme."""
     ensure_parent_dir(path)
     template = _environment().get_template('call_tree.html')
     with open(path, 'w') as f:
-        f.write(template.render(tree=tree, dark=dark))
+        f.write(template.render(tree=tree, light=light))
 
 
 def tree_label(node):
@@ -131,9 +131,9 @@ def tree_label(node):
     return node.name
 
 
-def save_trees(trees, path, dark=False):
-    """Write every ``tree`` as one HTML page; ``dark`` renders the dark theme."""
+def save_trees(trees, path, light=False):
+    """Write every ``tree`` as one HTML page; ``light`` renders the light theme."""
     ensure_parent_dir(path)
     template = _environment().get_template('call_trees.html')
     with open(path, 'w') as f:
-        f.write(template.render(trees=trees, dark=dark))
+        f.write(template.render(trees=trees, light=light))

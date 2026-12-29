@@ -68,7 +68,7 @@ Options:
 | `-H, --html PATH` | also write an HTML page with the call trees                  |
 | `--all`           | include hidden and virtualenv directories                    |
 | `--no-color`      | disable colored output                                       |
-| `--dark`          | render the HTML output with a dark theme (light by default)  |
+| `--light`         | render the HTML output with a light theme (dark by default)  |
 
 `python -m callgraph` is equivalent to `callgraph`.
 
@@ -124,7 +124,7 @@ print(callgraph.find_roots(definitions))
 
 tree = callgraph.find_class('start', definitions)
 callgraph.save_tree(tree, 'tree_example.html')
-callgraph.save_tree(tree, 'tree_example_dark.html', dark=True)  # dark theme
+callgraph.save_tree(tree, 'tree_example_light.html', light=True)  # light theme
 ```
 
 ## Development
