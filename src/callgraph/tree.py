@@ -5,6 +5,7 @@ import pathlib
 
 from jinja2 import Environment, PackageLoader, select_autoescape
 
+from . import gitdiff
 from .model import cls, funct
 
 
@@ -114,12 +115,29 @@ def save_definitions(defintions, path):
         f.write(template.render(defintions=defintions))
 
 
-def save_tree(tree, path, light=False):
-    """Write ``tree`` as an HTML page; ``light`` renders the light theme."""
+def _changed_matcher(changed):
+    """Jinja callable: whether a tree label is highlighted as changed.
+
+    ``None``/empty *changed* yields a matcher that matches nothing, so
+    templates can call it unconditionally once ``changed`` was passed.
+    """
+    names = set(changed or ())
+    return lambda label: gitdiff.label_changed(label, names)
+
+
+def save_tree(tree, path, light=False, changed=None):
+    """Write ``tree`` as an HTML page; ``light`` renders the light theme.
+
+    ``changed`` is a set of tree labels (``main``, ``Example.method``, a
+    bare ``ClassName``) whose nodes get the ``changed`` highlight.
+    """
     ensure_parent_dir(path)
     template = _environment().get_template('call_tree.html')
+    context = {"tree": tree, "light": light}
+    if changed is not None:
+        context["is_changed"] = _changed_matcher(changed)
     with open(path, 'w') as f:
-        f.write(template.render(tree=tree, light=light))
+        f.write(template.render(**context))
 
 
 def tree_label(node):
@@ -131,9 +149,15 @@ def tree_label(node):
     return node.name
 
 
-def save_trees(trees, path, light=False):
-    """Write every ``tree`` as one HTML page; ``light`` renders the light theme."""
+def save_trees(trees, path, light=False, changed=None):
+    """Write every ``tree`` as one HTML page; ``light`` renders the light theme.
+
+    ``changed`` highlights tree nodes as in :func:`save_tree`.
+    """
     ensure_parent_dir(path)
     template = _environment().get_template('call_trees.html')
+    context = {"trees": trees, "light": light}
+    if changed is not None:
+        context["is_changed"] = _changed_matcher(changed)
     with open(path, 'w') as f:
-        f.write(template.render(trees=trees, light=light))
+        f.write(template.render(**context))

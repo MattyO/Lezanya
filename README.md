@@ -72,6 +72,44 @@ Options:
 
 `python -m callgraph` is equivalent to `callgraph`.
 
+## Diffing: highlight what changed
+
+`callgraph diff` answers "which call trees did my working changes touch?":
+it runs `git diff` (by default the working tree — staged + unstaged — versus
+`HEAD`; pass a ref like `HEAD~1` or `main` to compare against anything else),
+maps the changed lines onto the parsed definitions, lists the changed
+functions and methods, then prints the call trees with every changed node
+highlighted (reversed text in the terminal, an outline ring in the HTML
+export). Untracked `.py` files count as fully changed.
+
+```console
+$ callgraph diff
+📁 . · 5 definitions · 1 changed
+
+changed functions:
+  src/callgraph/tree.py  ◆ Example.somethingelse
+
+▶ start
+├── ◆ Example.somethingelse   (highlighted)
+...
+```
+
+The command accepts the same `-d`, `-r`, `-c`, `-H`, `--all`, `--no-color`
+and `--light` flags as the main command. A change inside a method's body is
+reported as `ClassName.method`; a change in the class body itself
+(attributes, docstring, decorators) is reported under the class's own name,
+and highlights every node under it in the trees.
+
+Library use:
+
+```python
+import callgraph
+
+definitions = callgraph.find_definitions_in_directory('tests/files')
+changes = callgraph.changed_lines()          # {repo-relative path: {lines}}
+entries, labels = callgraph.changed_functions(definitions, changes)
+```
+
 ## Explicit connections
 
 Some calls are impossible to detect through static analysis: metaprogramming

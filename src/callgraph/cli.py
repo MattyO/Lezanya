@@ -3,6 +3,7 @@ import argparse
 import os
 import sys
 
+from . import gitdiff
 from .analysis import find_definitions_in_directory, find_roots
 from .config import ConfigError, apply_connections, find_config, load_config
 from .tree import find_class, save_trees, tree_label
@@ -70,6 +71,17 @@ def _match_roots(roots, wanted):
     return matched
 
 
+def _highlight(markup, node, changed):
+    """Wrap a node's label markup when the node is changed (diff mode).
+
+    Reversed video reads as a highlight whatever the terminal palette,
+    and never collides with the root/method/function/cycle colors.
+    """
+    if changed and gitdiff.label_changed(tree_label(node), changed):
+        return f"[bold reverse]{markup}[/bold reverse]"
+    return markup
+
+
 def _name_markup(node):
     """Rich markup for a node's name: class part tinted, method plain."""
     label = tree_label(node)
@@ -79,12 +91,13 @@ def _name_markup(node):
     return label
 
 
-def _root_markup(node):
+def _root_markup(node, changed=frozenset()):
     """Label markup for the root of a tree."""
-    return f"[cyan]{ROOT_ICON}[/cyan] {_name_markup(node)}"
+    return _highlight(f"[cyan]{ROOT_ICON}[/cyan] {_name_markup(node)}",
+                      node, changed)
 
 
-def _branch_markup(node):
+def _branch_markup(node, changed=frozenset()):
     """Label markup for a branch node, including any cycle marker."""
     if node.is_class():
         icon = f"[magenta]{METHOD_ICON}[/magenta]"
@@ -97,28 +110,29 @@ def _branch_markup(node):
             label += f"  [yellow]{CYCLE_ICON} (cycle → back to {target})[/yellow]"
         else:
             label += f"  [yellow]{CYCLE_ICON} (cycle)[/yellow]"
-    return label
+    return _highlight(label, node, changed)
 
 
-def _render(console, node):
+def _render(console, node, changed=frozenset()):
     from rich.tree import Tree
 
-    tree = Tree(_root_markup(node), guide_style="dim")
+    tree = Tree(_root_markup(node, changed), guide_style="dim")
 
     def add_branches(parent, current):
         for branch in current.calls:
-            child = parent.add(_branch_markup(branch))
+            child = parent.add(_branch_markup(branch, changed))
             add_branches(child, branch)
 
     add_branches(tree, node)
     console.print(tree)
 
 
-def _print_legend(console):
-    console.print(
-        f"[dim]{ROOT_ICON} root   {METHOD_ICON} method   {FUNCTION_ICON} function   "
-        f"{CYCLE_ICON} cycle[/dim]"
-    )
+def _print_legend(console, diff_mode=False):
+    legend = (f"[dim]{ROOT_ICON} root   {METHOD_ICON} method   {FUNCTION_ICON} function   "
+              f"{CYCLE_ICON} cycle[/dim]")
+    if diff_mode:
+        legend += "   [dim][bold reverse] changed [/bold reverse][/dim]"
+    console.print(legend)
 
 
 def _apply_config(definitions, directory, config_path):
@@ -140,7 +154,142 @@ def _apply_config(definitions, directory, config_path):
     return applied, problems
 
 
+def build_diff_parser():
+    """Parser for ``callgraph diff [ref]`` — the changed-trees command."""
+    parser = argparse.ArgumentParser(
+        prog='callgraph diff',
+        description="List the functions changed since a git ref and print the "
+                    "call trees with the changed nodes highlighted.",
+    )
+    parser.add_argument(
+        'ref', nargs='?', default=None, metavar='REF',
+        help="git ref to compare against (default: uncommitted changes — "
+             "staged + unstaged — versus HEAD; untracked .py files always "
+             "count as changed)",
+    )
+    parser.add_argument(
+        '-d', '--directory', default='.',
+        help="directory to analyze (default: the current directory)",
+    )
+    parser.add_argument(
+        '-r', '--root', action='append', metavar='NAME',
+        help="only show trees for this root function (repeatable)",
+    )
+    parser.add_argument(
+        '-c', '--config', metavar='PATH',
+        help="path to a JSON config file declaring explicit connections",
+    )
+    parser.add_argument(
+        '-H', '--html', metavar='PATH',
+        help="also write an HTML page with the highlighted trees to PATH",
+    )
+    parser.add_argument(
+        '--all', action='store_true',
+        help="include hidden and virtualenv directories (skipped by default)",
+    )
+    parser.add_argument(
+        '--no-color', action='store_true',
+        help="disable colored output",
+    )
+    parser.add_argument(
+        '--light', action='store_true',
+        help="render the HTML output with a light theme (dark by default)",
+    )
+    return parser
+
+
+_TYPE_ICON = {'function': FUNCTION_ICON, 'method': METHOD_ICON, 'class': METHOD_ICON}
+_TYPE_STYLE = {'function': 'green', 'method': 'magenta', 'class': 'magenta'}
+
+
+def _main_diff(args):
+    """The ``callgraph diff`` command: changed functions + highlighted trees."""
+    if not os.path.isdir(args.directory):
+        print(f"error: not a directory: {args.directory!r}", file=sys.stderr)
+        return 2
+
+    from rich.console import Console
+
+    console = Console(no_color=args.no_color, highlight=False)
+
+    try:
+        changes = gitdiff.changed_lines(args.ref, args.directory)
+    except gitdiff.GitError as ex:
+        print(f"error: {ex}", file=sys.stderr)
+        return 2
+
+    definitions = _find_all(args.directory, include_all=args.all)
+
+    try:
+        explicit, config_problems = _apply_config(definitions, args.directory, args.config)
+    except ConfigError as ex:
+        print(f"error: {ex}", file=sys.stderr)
+        return 2
+    for problem in config_problems:
+        print(f"warning: {problem}", file=sys.stderr)
+
+    entries, changed_labels = gitdiff.changed_functions(
+        definitions, changes, args.directory
+    )
+
+    roots = find_roots(definitions)
+    if args.root:
+        roots = _match_roots(roots, args.root)
+
+    header = (f"[cyan]📁 {args.directory}[/cyan] [dim]·[/dim] {len(definitions)} definitions "
+              f"[dim]·[/dim] [bold reverse]{len(entries)} changed[/bold reverse]")
+    if explicit:
+        header += f" [dim]·[/dim] {explicit} explicit connection{'s' if explicit != 1 else ''}"
+    console.print(header)
+
+    if args.root and not roots:
+        print("error: no roots matched the given --root name(s)", file=sys.stderr)
+        return 2
+
+    if entries:
+        console.print(f"[bold]changed function{'s' if len(entries) != 1 else ''}:[/bold]")
+        for entry in entries:
+            icon = _TYPE_ICON.get(entry['type'], FUNCTION_ICON)
+            style = _TYPE_STYLE.get(entry['type'], 'green')
+            console.print(
+                f"  [dim]{entry['file']}[/dim]  "
+                f"[{style}]{icon}[/] {entry['name']}"
+            )
+    else:
+        console.print("[dim]No changed functions.[/dim]")
+
+    trees = []
+    for root in roots:
+        tree = find_class(root, definitions)
+        if tree is None:
+            print(f"warning: could not build tree for root {root!r}", file=sys.stderr)
+            continue
+        trees.append(tree)
+
+    for i, tree in enumerate(trees):
+        if i:
+            console.print()
+        _render(console, tree, changed_labels)
+
+    if trees:
+        console.print()
+        _print_legend(console, diff_mode=True)
+
+    if args.html:
+        save_trees(trees, args.html, light=args.light, changed=changed_labels)
+        console.print(f"HTML written to [cyan]{args.html}[/cyan]")
+
+    if not trees:
+        console.print("[dim]No call trees found.[/dim]")
+
+    return 0
+
+
 def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'diff':
+        return _main_diff(build_diff_parser().parse_args(argv[1:]))
+
     args = build_parser().parse_args(argv)
 
     if not os.path.isdir(args.directory):

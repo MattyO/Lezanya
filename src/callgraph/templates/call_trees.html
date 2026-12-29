@@ -12,11 +12,13 @@
       <h1>Call trees</h1>
       {% for tree in trees %}
       <div class="class_def tree">
-        <h2>{% if tree.is_function() %}{{ tree.name }}{% else %}{{ tree.name }}.{{ tree.functs[0].name if tree.functs else '' }}{% endif %}</h2>
+        {% set root_label = tree.name if tree.is_function() else tree.name ~ '.' ~ (tree.functs[0].name if tree.functs else '') %}
+        <h2{% if is_changed is defined and is_changed(root_label) %} class="changed"{% endif %}>{{ root_label }}</h2>
         <div class="calls">
           {% for branch in tree.calls recursive %}
           <div class="class_def">
-            <h3 class="{% if branch.is_function() %}fn{% else %}method{% endif %}">{{ branch.name if branch.is_function() else branch.name ~ '.' ~ (branch.functs[0].name if branch.functs else '') }}{% if branch.cycle %}<span class="cycle">{% if branch.cycle_target %} ↻ (cycle → back to {{ branch.cycle_target }}){% else %} ↻ (cycle){% endif %}</span>{% endif %}</h3>
+            {% set branch_label = branch.name if branch.is_function() else branch.name ~ '.' ~ (branch.functs[0].name if branch.functs else '') %}
+            <h3 class="{% if branch.is_function() %}fn{% else %}method{% endif %}{% if is_changed is defined and is_changed(branch_label) %} changed{% endif %}">{{ branch_label }}{% if branch.cycle %}<span class="cycle">{% if branch.cycle_target %} ↻ (cycle → back to {{ branch.cycle_target }}){% else %} ↻ (cycle){% endif %}</span>{% endif %}</h3>
             {% if branch.calls %}
             <div class="calls">
               {{ loop(branch.calls) }}
@@ -27,7 +29,7 @@
         </div>
       </div>
       {% endfor %}
-      <p class="legend">▶ root&#8194;&#8194;◆ method&#8194;&#8194;ƒ function&#8194;&#8194;↻ cycle</p>
+      <p class="legend">▶ root&#8194;&#8194;◆ method&#8194;&#8194;ƒ function&#8194;&#8194;↻ cycle{% if is_changed is defined %}&#8194;&#8194;<span class="changed-mark">changed</span>{% endif %}</p>
     </main>
   </body>
 </html>
