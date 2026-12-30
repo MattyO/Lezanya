@@ -125,17 +125,40 @@ def _changed_matcher(changed):
     return lambda label: gitdiff.label_changed(label, names)
 
 
+def _expanded_matcher(changed):
+    """Jinja callable: whether a branch node starts expanded in diff mode.
+
+    Diff mode collapses every branch except the path leading to a changed
+    node and the changed node's own branch, so the change is visible in
+    context without scrolling past untouched subtrees. A node counts as
+    changed when its label — or any ancestor's — matches the changed set
+    (``node.ancestors()`` includes the node itself).
+    """
+    names = set(changed or ())
+
+    def expanded(node):
+        return any(
+            gitdiff.label_changed(tree_label(ancestor), names)
+            for ancestor in node.ancestors()
+        )
+
+    return expanded
+
+
 def save_tree(tree, path, light=False, changed=None):
     """Write ``tree`` as an HTML page; ``light`` renders the light theme.
 
     ``changed`` is a set of tree labels (``main``, ``Example.method``, a
-    bare ``ClassName``) whose nodes get the ``changed`` highlight.
+    bare ``ClassName``) whose nodes get the ``changed`` highlight. Branches
+    are collapsible; with *changed* the page collapses every branch except
+    the ones leading to — and containing — a changed node.
     """
     ensure_parent_dir(path)
     template = _environment().get_template('call_tree.html')
     context = {"tree": tree, "light": light}
     if changed is not None:
         context["is_changed"] = _changed_matcher(changed)
+        context["is_expanded"] = _expanded_matcher(changed)
     with open(path, 'w') as f:
         f.write(template.render(**context))
 
@@ -152,12 +175,15 @@ def tree_label(node):
 def save_trees(trees, path, light=False, changed=None):
     """Write every ``tree`` as one HTML page; ``light`` renders the light theme.
 
-    ``changed`` highlights tree nodes as in :func:`save_tree`.
+    ``changed`` highlights tree nodes as in :func:`save_tree` and collapses
+    every branch except the ones leading to — and containing — a changed
+    node.
     """
     ensure_parent_dir(path)
     template = _environment().get_template('call_trees.html')
     context = {"trees": trees, "light": light}
     if changed is not None:
         context["is_changed"] = _changed_matcher(changed)
+        context["is_expanded"] = _expanded_matcher(changed)
     with open(path, 'w') as f:
         f.write(template.render(**context))

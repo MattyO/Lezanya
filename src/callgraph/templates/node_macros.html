@@ -1,0 +1,9 @@
+{#- Shared call-tree node markup.
+
+    ``node_heading`` renders a branch node's heading: the icon and
+    ``fn``/``method`` class, the optional ``changed`` highlight and the
+    cycle marker. *label* is the dotted tree label and *changed* whether
+    the node is highlighted in diff mode. -#}
+{% macro node_heading(branch, label, changed) -%}
+<h3 class="{{ 'fn' if branch.is_function() else 'method' }}{{ ' changed' if changed else '' }}">{{ label }}{% if branch.cycle %}<span class="cycle">{% if branch.cycle_target %} ↻ (cycle → back to {{ branch.cycle_target }}){% else %} ↻ (cycle){% endif %}</span>{% endif %}</h3>
+{%- endmacro %}

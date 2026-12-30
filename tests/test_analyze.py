@@ -215,7 +215,12 @@ class AnalyseTest(unittest.TestCase):
             self.assertEqual(first_call_h2_element[0].text.strip(), "start")
             second_call_h3_element = first_call_h2_element[0].getparent().cssselect("div.calls h3")
             self.assertEqual(second_call_h3_element[0].text.strip(), 'Example.somethingelse')
-            third_call_h3_elements = second_call_h3_element[0].getparent().cssselect("div.calls h3")
+            # Branches with calls are collapsible: the heading sits in a
+            # summary inside a details, and the child nodes live in the
+            # div.calls sibling of that summary.
+            somethingelse_details = second_call_h3_element[0].getparent().getparent()
+            self.assertEqual(somethingelse_details.tag, 'details')
+            third_call_h3_elements = somethingelse_details.cssselect("div.calls h3")
             third_call_h3_texts = [h3.text.strip() for h3 in third_call_h3_elements]
             self.assertIn('ThingTwo.two', third_call_h3_texts)
 
@@ -252,6 +257,87 @@ class AnalyseTest(unittest.TestCase):
             analyze.save_trees(trees, light_path, light=True)
             doc = lxml.etree.fromstring(pathlib.Path(light_path).read_text())
             self.assertEqual(doc.cssselect('body')[0].get('class'), 'light')
+
+    def _mock_tree(self):
+        """A hand-built tree, no parsing needed:
+
+        main
+        ├── Middle.go ── Leaf.work
+        ├── Side.run ── Side.aux
+        └── helper
+        """
+        leaf_work = cls('Leaf', funct('work'))
+        middle_go = cls('Middle', funct('go'))
+        middle_go.set_calls([leaf_work])
+        side_aux = cls('Side', funct('aux'))
+        side_run = cls('Side', funct('run'))
+        side_run.set_calls([side_aux])
+        helper = funct('helper')
+        main = funct('main')
+        main.set_calls([middle_go, side_run, helper])
+        return main
+
+    def test_branches_are_collapsible(self):
+        import tempfile
+        import lxml.etree
+        import cssselect
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, 'tree.html')
+            analyze.save_tree(self._mock_tree(), path)
+            doc = lxml.etree.fromstring(pathlib.Path(path).read_text())
+
+            # Branches with calls become details elements, open by default.
+            details = doc.cssselect('details')
+            self.assertEqual(len(details), 2)
+            self.assertTrue(all(d.get('open') == 'open' for d in details))
+            self.assertTrue(all(d.cssselect('summary h3') for d in details))
+
+            # Leaves without calls stay plain headings.
+            self.assertEqual(
+                [h3.text for h3 in doc.cssselect('h3')],
+                ['Middle.go', 'Leaf.work', 'Side.run', 'Side.aux', 'helper'],
+            )
+
+    def test_diff_collapses_every_branch_but_the_changed_one(self):
+        import tempfile
+        import lxml.etree
+        import cssselect
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, 'diff.html')
+            analyze.save_tree(self._mock_tree(), path, changed={'Middle.go'})
+            doc = lxml.etree.fromstring(pathlib.Path(path).read_text())
+
+            # Everything collapses except the branch containing the change.
+            open_labels = [d.cssselect('summary h3')[0].text
+                           for d in doc.cssselect('details[open]')]
+            self.assertEqual(open_labels, ['Middle.go'])
+            collapsed_labels = [d.cssselect('summary h3')[0].text
+                                for d in doc.cssselect('details:not([open])')]
+            self.assertEqual(collapsed_labels, ['Side.run'])
+
+            # The changed node keeps its highlight; the untouched branch
+            # does not.
+            self.assertEqual(
+                [h3.text for h3 in doc.cssselect('h3.changed')], ['Middle.go'],
+            )
+
+    def test_diff_expands_the_whole_branch_under_a_changed_class(self):
+        import tempfile
+        import lxml.etree
+        import cssselect
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, 'diff.html')
+            # A class-level change highlights every node under the class...
+            analyze.save_tree(self._mock_tree(), path, changed={'Middle'})
+            doc = lxml.etree.fromstring(pathlib.Path(path).read_text())
+
+            self.assertEqual(
+                [h3.text for h3 in doc.cssselect('h3.changed')], ['Middle.go'],
+            )
+            # ...and expands its whole branch, leaving others collapsed.
+            open_labels = [d.cssselect('summary h3')[0].text
+                           for d in doc.cssselect('details[open]')]
+            self.assertEqual(open_labels, ['Middle.go'])
 
     def test_create_large_tree_example(self):
         import lxml.etree

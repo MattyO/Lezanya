@@ -267,5 +267,84 @@ class DiffCommandTest(unittest.TestCase):
         self.assertEqual(code, 2)
 
 
+# A slightly richer fixture for the committed diff example: two classes with
+# call chains plus two module-level entries, so the HTML shows several trees,
+# one changed branch left expanded and the untouched ones collapsed.
+DIFF_EXAMPLE_SOURCE = (
+    "class Formatter:\n"             # line 1
+    "    def compose(self):\n"       # line 2
+    "        return self.clean()\n"  # line 3  <- the changed line
+    "\n"                             # line 4
+    "    def clean(self):\n"         # line 5
+    "        return 1\n"             # line 6
+    "\n"                             # line 7
+    "class Report:\n"                # line 8
+    "    def build(self):\n"         # line 9
+    "        return self.rows()\n"   # line 10
+    "\n"                             # line 11
+    "    def rows(self):\n"          # line 12
+    "        return []\n"            # line 13
+    "\n"                             # line 14
+    "def start():\n"                 # line 15
+    "    Formatter.compose()\n"      # line 16
+    "\n"                             # line 17
+    "def render():\n"                # line 18
+    "    Report.build()\n"           # line 19
+)
+
+DIFF_EXAMPLE_CHANGED = DIFF_EXAMPLE_SOURCE.replace(
+    "return self.clean()", "return self.clean().strip()"
+)
+
+
+class DiffExampleAssetTest(unittest.TestCase):
+    """Writes the diff HTML example to tests/assets for eyeballing."""
+
+    def test_diff_example_html(self):
+        import pathlib
+        import lxml.etree
+        import cssselect
+
+        assets_path = os.path.join('tests', 'assets', 'diff_example.html')
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source = os.path.join(tmpdir, "example.py")
+            with open(source, "w") as f:
+                f.write(DIFF_EXAMPLE_SOURCE)
+            _git(["init", "-q"], tmpdir)
+            _commit_all(tmpdir, "init")
+            with open(source, "w") as f:
+                f.write(DIFF_EXAMPLE_CHANGED)
+
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = main(["diff", "--no-color", "-d", tmpdir,
+                             "--html", assets_path])
+        self.assertEqual(code, 0)
+        self.assertIn("Formatter.compose", out.getvalue())
+
+        self.assertTrue(os.path.exists(assets_path))
+        doc = lxml.etree.fromstring(pathlib.Path(assets_path).read_text())
+
+        # The changed method keeps its highlight...
+        self.assertEqual(
+            [h3.text for h3 in doc.cssselect('h3.changed')],
+            ['Formatter.compose'],
+        )
+        # ...and its branch stays expanded, so the change is visible in
+        # context (clean, its callee, is shown below it).
+        open_labels = [d.cssselect('summary h3')[0].text
+                       for d in doc.cssselect('details[open]')]
+        self.assertEqual(open_labels, ['Formatter.compose'])
+        # Untouched branches collapse.
+        collapsed_labels = [d.cssselect('summary h3')[0].text
+                            for d in doc.cssselect('details:not([open])')]
+        self.assertEqual(collapsed_labels, ['Report.build'])
+        # Every tree is still rendered.
+        self.assertEqual(
+            [h2.text for h2 in doc.cssselect('h2')],
+            ['Formatter.clean', 'Report.rows', 'start', 'render'],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

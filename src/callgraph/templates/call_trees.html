@@ -8,6 +8,7 @@
     </style>
   </head>
   <body{% if light %} class="light"{% endif %}>
+    {% from 'node_macros.html' import node_heading %}
     <main>
       <h1>Call trees</h1>
       {% for tree in trees %}
@@ -18,18 +19,26 @@
           {% for branch in tree.calls recursive %}
           <div class="class_def">
             {% set branch_label = branch.name if branch.is_function() else branch.name ~ '.' ~ (branch.functs[0].name if branch.functs else '') %}
-            <h3 class="{% if branch.is_function() %}fn{% else %}method{% endif %}{% if is_changed is defined and is_changed(branch_label) %} changed{% endif %}">{{ branch_label }}{% if branch.cycle %}<span class="cycle">{% if branch.cycle_target %} ↻ (cycle → back to {{ branch.cycle_target }}){% else %} ↻ (cycle){% endif %}</span>{% endif %}</h3>
+            {% set branch_changed = is_changed is defined and is_changed(branch_label) %}
             {% if branch.calls %}
-            <div class="calls">
-              {{ loop(branch.calls) }}
-            </div>
+            {#- Branches with calls are collapsible. Normal mode starts
+                every branch open; diff mode (``is_expanded`` defined)
+                collapses all but the branches leading to a change. -#}
+            <details{% if is_expanded is not defined or is_expanded(branch) %} open="open"{% endif %}>
+              <summary>{{ node_heading(branch, branch_label, branch_changed) }}</summary>
+              <div class="calls">
+                {{ loop(branch.calls) }}
+              </div>
+            </details>
+            {% else %}
+            {{ node_heading(branch, branch_label, branch_changed) }}
             {% endif %}
           </div>
           {% endfor %}
         </div>
       </div>
       {% endfor %}
-      <p class="legend">▶ root&#8194;&#8194;◆ method&#8194;&#8194;ƒ function&#8194;&#8194;↻ cycle{% if is_changed is defined %}&#8194;&#8194;<span class="changed-mark">changed</span>{% endif %}</p>
+      <p class="legend">▶ root&#8194;&#8194;◆ method&#8194;&#8194;ƒ function&#8194;&#8194;↻ cycle&#8194;&#8194;click a row to collapse{% if is_changed is defined %}&#8194;&#8194;<span class="changed-mark">changed</span>{% endif %}</p>
     </main>
   </body>
 </html>

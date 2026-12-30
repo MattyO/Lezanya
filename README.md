@@ -53,6 +53,9 @@ Nodes are marked with icons — `▶` roots, `◆` methods, `ƒ` functions — a
 colored (class names in magenta, roots in cyan, cycles in yellow) when the
 output is a terminal; `--no-color` drops the colors but keeps the icons.
 
+The HTML export renders the trees as collapsible branches: every node with
+calls becomes a foldable row (click it to collapse or expand).
+
 Recursive (mutual) call chains are detected and shown as a loop: the repeated
 node is marked `(cycle → back to …)` naming the node it loops back to, and
 the tree stops there instead of recursing forever. The same marker appears in
@@ -81,6 +84,10 @@ maps the changed lines onto the parsed definitions, lists the changed
 functions and methods, then prints the call trees with every changed node
 highlighted (reversed text in the terminal, an outline ring in the HTML
 export). Untracked `.py` files count as fully changed.
+
+In the HTML export of a diff, every branch starts collapsed except the ones
+leading to — and containing — a changed node, so the change stays visible
+in context without scrolling past untouched subtrees.
 
 ```console
 $ callgraph diff
