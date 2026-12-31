@@ -6,6 +6,7 @@ import sys
 from . import gitdiff
 from .analysis import find_definitions_in_directory, find_roots
 from .config import ConfigError, apply_connections, find_config, load_config
+from .files import count_methods, group_by_file, save_files
 from .tree import find_class, save_trees, tree_label
 
 
@@ -15,6 +16,8 @@ ROOT_ICON = '▶'
 METHOD_ICON = '◆'
 FUNCTION_ICON = 'ƒ'
 CYCLE_ICON = '↻'
+CLASS_ICON = '◆'
+METHOD_DOT = '◦'
 
 
 def build_parser():
@@ -154,6 +157,98 @@ def _apply_config(definitions, directory, config_path):
     return applied, problems
 
 
+def _render_file_report(console, entry):
+    """Render one file's subtree: classes (with their methods) and functions."""
+    from rich.markup import escape
+    from rich.tree import Tree
+
+    tree = Tree(f"[cyan]{ROOT_ICON}[/cyan] {escape(entry['path'])}",
+                guide_style="dim")
+    for node in entry['nodes']:
+        if node.is_class():
+            child = tree.add(f"[magenta]{CLASS_ICON}[/magenta] {escape(node.name)}")
+            for method in node.functs:
+                child.add(f"[dim]{METHOD_DOT}[/dim] {escape(method.name)}")
+        else:
+            tree.add(f"[green]{FUNCTION_ICON}[/green] {escape(node.name)}")
+    console.print(tree)
+
+
+def _files_legend(console):
+    console.print(
+        f"[dim]{ROOT_ICON} file   {CLASS_ICON} class   {METHOD_DOT} method   "
+        f"{FUNCTION_ICON} function[/dim]"
+    )
+
+
+def build_files_parser():
+    """Parser for ``callgraph files`` — the files report command."""
+    parser = argparse.ArgumentParser(
+        prog='callgraph files',
+        description="List the classes, methods and functions in every "
+                    "Python file under a directory, as a tree per file.",
+    )
+    parser.add_argument(
+        '-d', '--directory', default='.',
+        help="directory to analyze (default: the current directory)",
+    )
+    parser.add_argument(
+        '-H', '--html', metavar='PATH',
+        help="also write an HTML page listing the files to PATH",
+    )
+    parser.add_argument(
+        '--all', action='store_true',
+        help="include hidden and virtualenv directories (skipped by default)",
+    )
+    parser.add_argument(
+        '--no-color', action='store_true',
+        help="disable colored output",
+    )
+    parser.add_argument(
+        '--light', action='store_true',
+        help="render the HTML output with a light theme (dark by default)",
+    )
+    return parser
+
+
+def _main_files(args):
+    """The ``callgraph files`` command: per-file listing of what each file holds."""
+    if not os.path.isdir(args.directory):
+        print(f"error: not a directory: {args.directory!r}", file=sys.stderr)
+        return 2
+
+    from rich.console import Console
+    from rich.markup import escape
+
+    console = Console(no_color=args.no_color, highlight=False)
+
+    definitions = _find_all(args.directory, include_all=args.all)
+    files = group_by_file(definitions, args.directory)
+
+    n_defs = sum(len(f['nodes']) for f in files)
+    n_methods = count_methods(files)
+    header = (f"[cyan]📁 {escape(args.directory)}[/cyan] [dim]·[/dim] {len(files)} file{'s' if len(files) != 1 else ''} "
+              f"[dim]·[/dim] {n_defs} definition{'s' if n_defs != 1 else ''} "
+              f"[dim]·[/dim] {n_methods} method{'s' if n_methods != 1 else ''}")
+    console.print(header)
+
+    if not files:
+        console.print("[dim]No files found.[/dim]")
+    else:
+        for i, entry in enumerate(files):
+            if i:
+                console.print()
+            _render_file_report(console, entry)
+        console.print()
+        _files_legend(console)
+
+    if args.html:
+        save_files(files, args.html, light=args.light)
+        console.print(f"HTML written to [cyan]{args.html}[/cyan]")
+
+    return 0
+
+
 def build_diff_parser():
     """Parser for ``callgraph diff [ref]`` — the changed-trees command."""
     parser = argparse.ArgumentParser(
@@ -287,6 +382,8 @@ def _main_diff(args):
 
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] == 'files':
+        return _main_files(build_files_parser().parse_args(argv[1:]))
     if argv and argv[0] == 'diff':
         return _main_diff(build_diff_parser().parse_args(argv[1:]))
 

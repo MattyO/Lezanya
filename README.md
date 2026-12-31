@@ -2,7 +2,8 @@
 
 Static analysis of Python source files: parse a directory of `.py` files, find
 module-level functions and classes, and print the **call tree** of every root
-function — plus HTML and JSON export.
+function — plus HTML and JSON export. A second report, `callgraph files`,
+lists every file and the classes, methods and functions it contains.
 
 Roots are the trunks of the trees: functions and methods that no *other* class
 calls, i.e. the top-level callers and entry points. A method called only from
@@ -74,6 +75,62 @@ Options:
 | `--light`         | render the HTML output with a light theme (dark by default)  |
 
 `python -m callgraph` is equivalent to `callgraph`.
+
+## Files report
+
+`callgraph files` is the second report: instead of the call trees it lists,
+file by file, the classes and methods the file contains (plus its module-level
+functions) — a plain inventory, no roots and no calls. Each file gets a tree,
+shown like the call trees: classes with a collapsible method list and
+functions as leaves.
+
+```console
+$ callgraph files -d tests/files
+📁 tests/files · 2 files · 5 definitions · 8 methods
+▶ example.py
+├── ◆ ThingTwo
+│   └── ◦ two
+├── ◆ Example
+│   ├── ◦ something
+│   ├── ◦ somethingelse
+│   └── ◦ takes_params
+└── ƒ start
+
+▶ more_examples.py
+├── ◆ ThingThree
+│   ├── ◦ baz
+│   ├── ◦ call_cycle
+│   └── ◦ start_cycle
+└── ◆ ContainsCycle
+    └── ◦ zed
+
+▶ file   ◆ class   ◦ method   ƒ function
+```
+
+The HTML export renders the same listing: one tree per file, with each class
+as a collapsible row (click it to collapse or expand).
+
+Options:
+
+| flag              | meaning                                                      |
+|-------------------|--------------------------------------------------------------|
+| `-d, --directory` | directory to analyze (default: current directory)            |
+| `-H, --html PATH` | also write an HTML page listing the files to PATH            |
+| `--all`           | include hidden and virtualenv directories                    |
+| `--no-color`      | disable colored output                                       |
+| `--light`         | render the HTML output with a light theme (dark by default)  |
+
+Library use:
+
+```python
+import callgraph
+
+definitions = callgraph.find_definitions_in_directory('tests/files')
+files = callgraph.group_by_file(definitions, 'tests/files')
+print(callgraph.count_methods(files))  # 8
+callgraph.save_files(files, 'files.html')
+callgraph.save_files(files, 'files_light.html', light=True)  # light theme
+```
 
 ## Diffing: highlight what changed
 
