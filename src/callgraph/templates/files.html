@@ -20,7 +20,7 @@
               {% if node.functs %}
               {#- Classes with methods are collapsible, like the call-tree
                  branches. -#}
-              <details open>
+              <details open="open">
                 <summary><h3 class="file-class">{{ node.name }}</h3></summary>
                 <div class="calls">
                   {% for method in node.functs %}

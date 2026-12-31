@@ -207,5 +207,56 @@ class FilesCommandTest(unittest.TestCase):
             self.assertIn('Good', out)
 
 
+class FilesExampleAssetTest(unittest.TestCase):
+    """Writes the files report example to tests/assets for eyeballing."""
+
+    def test_files_example_html(self):
+        import pathlib
+        import lxml.etree
+        import cssselect
+
+        assets_path = os.path.join('tests', 'assets', 'files_example.html')
+
+        definitions = analyze.find_definitions_in_directory('tests/files')
+        files = group_by_file(definitions, 'tests/files')
+        save_files(files, assets_path)
+
+        self.assertTrue(os.path.exists(assets_path))
+        doc = lxml.etree.fromstring(pathlib.Path(assets_path).read_text())
+
+        # One tree per file, in report order.
+        trees = [(h2.text, t) for t in doc.cssselect('div.class_def.tree')
+                 for h2 in t.cssselect('h2')]
+        self.assertEqual([name for name, _ in trees],
+                         ['example.py', 'more_examples.py'])
+
+        # Classes render as open collapsible rows listing their methods.
+        example = trees[0][1]
+        class_labels = [summary.cssselect('h3.file-class')[0].text
+                        for summary in example.cssselect('details summary')]
+        self.assertEqual(class_labels, ['ThingTwo', 'Example'])
+        self.assertEqual(
+            [h3.text for h3 in example.cssselect('details h3.file-method')],
+            ['two', 'something', 'somethingelse', 'takes_params']
+        )
+        # Module-level functions render as plain leaves.
+        self.assertEqual(
+            [h3.text for h3 in example.cssselect('h3.fn')],
+            ['start']
+        )
+
+        more_examples = trees[1][1]
+        class_labels = [summary.cssselect('h3.file-class')[0].text
+                        for summary in more_examples.cssselect('details summary')]
+        self.assertEqual(class_labels, ['ThingThree', 'ContainsCycle'])
+        self.assertEqual(
+            [h3.text for h3 in more_examples.cssselect('details h3.file-method')],
+            ['baz', 'call_cycle', 'start_cycle', 'zed']
+        )
+
+        # Normal (non-diff) mode starts every class row expanded.
+        self.assertEqual(doc.cssselect('details:not([open])'), [])
+
+
 if __name__ == '__main__':
     unittest.main()
