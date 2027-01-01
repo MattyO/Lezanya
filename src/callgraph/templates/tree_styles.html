@@ -123,3 +123,14 @@ h2.changed, h3.changed {
   color: var(--muted);
   margin-top: 0.8rem;
 }
+/* Files report: classes get their own marker so they read as a distinct
+   level between the file root and the methods, and methods get a plain
+   dot rather than the call tree's method diamond. */
+h3.file-class::before {
+  content: "◆ ";
+  color: var(--method);
+}
+h3.file-method::before {
+  content: "◦ ";
+  color: var(--muted);
+}

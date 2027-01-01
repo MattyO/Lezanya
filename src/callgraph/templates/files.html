@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8"/>
+    <title>Files</title>
+    <style>
+      {% include 'tree_styles.html' %}
+    </style>
+  </head>
+  <body{% if light %} class="light"{% endif %}>
+    <main>
+      <h1>Files</h1>
+      {% for file in files %}
+      <div class="class_def tree">
+        <h2>{{ file.path }}</h2>
+        <div class="calls">
+          {% for node in file.nodes %}
+          <div class="class_def">
+            {% if node.is_class() %}
+              {% if node.functs %}
+              {#- Classes with methods are collapsible, like the call-tree
+                 branches. -#}
+              <details open="open">
+                <summary><h3 class="file-class">{{ node.name }}</h3></summary>
+                <div class="calls">
+                  {% for method in node.functs %}
+                  <h3 class="file-method">{{ method.name }}</h3>
+                  {% endfor %}
+                </div>
+              </details>
+              {% else %}
+              <h3 class="file-class">{{ node.name }}</h3>
+              {% endif %}
+            {% else %}
+            <h3 class="fn">{{ node.name }}</h3>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+      <p class="legend">▶ file&#8194;&#8194;◆ class&#8194;&#8194;◦ method&#8194;&#8194;ƒ function&#8194;&#8194;click a row to collapse</p>
+    </main>
+  </body>
+</html>

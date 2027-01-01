@@ -1,7 +1,9 @@
 """callgraph — static analysis of Python source files.
 
 Parses Python files to find module-level functions and classes, computes
-call trees and writes HTML/JSON reports.
+call trees and writes HTML/JSON reports. It also ships a second report
+(:func:`group_by_file` / :func:`save_files`) that lists every file and the
+classes, methods and functions it contains.
 """
 from .model import cls, funct
 from .analysis import (
@@ -21,6 +23,7 @@ from .config import (
     find_config,
     load_config,
 )
+from .files import count_methods, group_by_file, save_files
 from .tree import (
     find_class,
     read_definitions_directory,
@@ -52,6 +55,9 @@ __all__ = [
     'find_class',
     'flatten',
     'get_names',
+    'count_methods',
+    'group_by_file',
+    'save_files',
     'is_called',
     'print_ast',
     'read_definitions_directory',
